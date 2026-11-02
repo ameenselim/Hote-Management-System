@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_1.xsd"
+             version="3.1">
+
+    <persistence-unit name="HotelPU" transaction-type="RESOURCE_LOCAL">
+
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.hotel.model.Room</class>
+        <class>com.hotel.model.Booking</class>
+        <class>com.hotel.model.Package</class>
+        <class>com.hotel.model.Service</class>
+        <class>com.hotel.model.Guest</class>
+        <class>com.hotel.model.BookingRoom</class>
+        <class>com.hotel.model.BookingPackage</class>
+        <class>com.hotel.model.BookingService</class>
+        <class>com.hotel.model.BookingGuest</class>
+        <properties>
+            <!-- Database connection properties -->
+            <property name="jakarta.persistence.jdbc.driver"
+                      value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
+
+            <!-- Update the URL to point to your actual SQL Server instance and database -->
+            <property name="jakarta.persistence.jdbc.url"
+                      value="jdbc:sqlserver://localhost;instanceName=SQLEXPRESS;databaseName=HotelDB;encrypt=true;trustServerCertificate=true"/>
+
+            <!-- Update the username and password to match your SQL Server credentials -->
+            <property name="jakarta.persistence.jdbc.user"
+                      value="hotel_user"/>
+
+            <property name="jakarta.persistence.jdbc.password"
+                      value="Hotel@2026_StrongPass"/>
+            <property name="hibernate.hbm2ddl.auto" value="update"/>
+            <property name="hibernate.show_sql" value="true"/>
+            <property name="hibernate.format_sql" value="true"/>
+        </properties>
+
+    </persistence-unit>
+</persistence>
