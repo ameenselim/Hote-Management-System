@@ -5,6 +5,7 @@ import com.hotel.dao.GenericDAO;
 import com.hotel.model.*;
 import com.hotel.model.Package;
 import com.hotel.model.enums.BookingStatus;
+import com.hotel.model.enums.RoomStatus;
 import com.hotel.util.JPAUtil;
 import org.junit.jupiter.api.*;
 
@@ -36,22 +37,33 @@ class BookingServiceIntegrationTest {
 
     private static int createdTestBookingId = 0;
     private static final List<Integer> testBookingIdsToCleanup = new ArrayList<>();
+    private static final List<Integer> testRoomIdsToCleanup = new ArrayList<>();
 
     @BeforeAll
     static void initDependencies() {
         bookingDAO = new BookingDAO();
-        bookingService = new BookingService(bookingDAO);
         roomDAO = new GenericDAO<>(Room.class);
         packageDAO = new GenericDAO<>(Package.class);
         serviceDAO = new GenericDAO<>(Service.class);
         guestDAO = new GenericDAO<>(Guest.class);
+        bookingService = new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
 
-        // Fetch existing rooms (Room 1, 2, 3)
-        List<Room> rooms = roomDAO.findAll();
-        assertFalse(rooms.isEmpty(), "Rooms must exist in HotelDB");
-        room1 = rooms.stream().filter(r -> r.getRoomId() == 1).findFirst().orElse(rooms.get(0));
-        room2 = rooms.size() > 1 ? rooms.stream().filter(r -> r.getRoomId() == 2).findFirst().orElse(rooms.get(1)) : room1;
-        room3 = rooms.size() > 2 ? rooms.stream().filter(r -> r.getRoomId() == 3).findFirst().orElse(rooms.get(2)) : room1;
+        // Create 3 dedicated test rooms with unique UUID-based room numbers so existing DB data is untouched
+        String rNum1 = "BK-TEST-" + UUID.randomUUID().toString().substring(0, 6);
+        String rNum2 = "BK-TEST-" + UUID.randomUUID().toString().substring(0, 6);
+        String rNum3 = "BK-TEST-" + UUID.randomUUID().toString().substring(0, 6);
+
+        room1 = new Room(rNum1, 2, BigDecimal.valueOf(5000.00), RoomStatus.AVAILABLE);
+        roomDAO.save(room1);
+        testRoomIdsToCleanup.add(room1.getRoomId());
+
+        room2 = new Room(rNum2, 3, BigDecimal.valueOf(6000.00), RoomStatus.AVAILABLE);
+        roomDAO.save(room2);
+        testRoomIdsToCleanup.add(room2.getRoomId());
+
+        room3 = new Room(rNum3, 1, BigDecimal.valueOf(3000.00), RoomStatus.AVAILABLE);
+        roomDAO.save(room3);
+        testRoomIdsToCleanup.add(room3.getRoomId());
 
         // Create dedicated test Package, Service, Guest
         testPackage = new Package("Test All-Inclusive", "Full board package", BigDecimal.valueOf(250.00));
@@ -70,6 +82,7 @@ class BookingServiceIntegrationTest {
     @AfterAll
     static void cleanupTestData() {
         try {
+            // 1. Delete test-created bookings first (cascades/cleans up BookingRoom, BookingPackage, BookingService, BookingGuest)
             for (Integer id : testBookingIdsToCleanup) {
                 try {
                     Booking b = bookingDAO.findById(id);
@@ -80,18 +93,21 @@ class BookingServiceIntegrationTest {
                 }
             }
 
+            // 2. Delete test-created Package
             if (testPackage != null && testPackage.getPackageId() > 0) {
                 try {
                     packageDAO.deleteById(testPackage.getPackageId());
                 } catch (Exception ignored) {}
             }
 
+            // 3. Delete test-created Service
             if (testService != null && testService.getServiceId() > 0) {
                 try {
                     serviceDAO.deleteById(testService.getServiceId());
                 } catch (Exception ignored) {}
             }
 
+            // 4. Delete test-created Guests
             if (testGuest1 != null && testGuest1.getId() > 0) {
                 try {
                     guestDAO.deleteById(testGuest1.getId());
@@ -101,6 +117,13 @@ class BookingServiceIntegrationTest {
             if (testGuest2 != null && testGuest2.getId() > 0) {
                 try {
                     guestDAO.deleteById(testGuest2.getId());
+                } catch (Exception ignored) {}
+            }
+
+            // 5. Delete test-created Rooms (after all referencing bookings and booking-rooms are deleted)
+            for (Integer roomId : testRoomIdsToCleanup) {
+                try {
+                    roomDAO.deleteById(roomId);
                 } catch (Exception ignored) {}
             }
         } finally {
@@ -119,9 +142,10 @@ class BookingServiceIntegrationTest {
         String ref = "TEST-BK-" + UUID.randomUUID().toString().substring(0, 8);
         booking.setBookingReference(ref);
         booking.setCreatedDate(LocalDate.now());
-        // Use future dates far away from existing Booking 2 (e.g., Dec 2026)
-        booking.setCheckInDate(LocalDate.of(2026, 12, 1));
-        booking.setCheckOutDate(LocalDate.of(2026, 12, 4)); // 3 nights
+        // Use future dates far away from existing Booking 2 (e.g., base date + offsets)
+        LocalDate baseDate = LocalDate.now().plusMonths(6);
+        booking.setCheckInDate(baseDate.plusDays(1));
+        booking.setCheckOutDate(baseDate.plusDays(4)); // 3 nights
         booking.setNumberOfGuests(1);
         booking.setBookingStatus(BookingStatus.PENDING);
 
@@ -220,12 +244,13 @@ class BookingServiceIntegrationTest {
     @Order(7)
     @DisplayName("7. محاولة حجز غرفة في فترة متداخلة مع حجز موجود ومنع التداخل")
     void test7_ConflictBookingOverlapThrows() {
-        // We know existing Booking 2 (or test booking) reserves Room 1 from Dec 1 to Dec 4
-        // Attempt to create a new booking for Room 1 overlapping with Dec 2 to Dec 5
+        // We know test booking created in test 1 & 5 reserves Room 1 from baseDate+1 to baseDate+4
+        // Attempt to create a new booking for Room 1 overlapping with baseDate+2 to baseDate+5
+        LocalDate baseDate = LocalDate.now().plusMonths(6);
         Booking overlapping = new Booking();
         overlapping.setBookingReference("TEST-OVERLAP-" + UUID.randomUUID().toString().substring(0, 8));
-        overlapping.setCheckInDate(LocalDate.of(2026, 12, 2));
-        overlapping.setCheckOutDate(LocalDate.of(2026, 12, 5));
+        overlapping.setCheckInDate(baseDate.plusDays(2));
+        overlapping.setCheckOutDate(baseDate.plusDays(5));
         overlapping.setNumberOfGuests(1);
         overlapping.setBookingStatus(BookingStatus.PENDING);
 
@@ -252,7 +277,12 @@ class BookingServiceIntegrationTest {
 
         Booking updated = bookingService.getBookingById(createdTestBookingId);
         assertEquals(1, updated.getBookingPackages().size());
-        assertEquals(testPackage.getPackageId(), updated.getBookingPackages().get(0).getPackageEntity().getPackageId());
+        BookingPackage bp = updated.getBookingPackages().get(0);
+        assertEquals(testPackage.getPackageId(), bp.getPackageEntity().getPackageId());
+        // Verify UML methods
+        assertEquals(new BigDecimal("250.00"), bp.calculatePackageCost());
+        assertEquals(testPackage.getPackageId(), bp.getPackageDetails().getPackageId());
+        assertNotNull(bp.getBookingDetails());
         // Total should increase by testPackage price (250.00)
         assertEquals(amountBefore.add(testPackage.getPrice()), updated.getTotalAmount());
     }
@@ -282,7 +312,12 @@ class BookingServiceIntegrationTest {
 
         Booking updated = bookingService.getBookingById(createdTestBookingId);
         assertEquals(1, updated.getBookingServices().size());
-        assertEquals(2, updated.getBookingServices().get(0).getQuantity());
+        com.hotel.model.BookingService bs = updated.getBookingServices().get(0);
+        assertEquals(2, bs.getQuantity());
+        // Verify UML methods
+        assertEquals(new BigDecimal("150.00"), bs.calculateSubtotal());
+        assertEquals(testService.getServiceId(), bs.getServiceDetails().getServiceId());
+        assertNotNull(bs.getBookingDetails());
         assertEquals(amountBefore.add(BigDecimal.valueOf(150.00)), updated.getTotalAmount());
     }
 
@@ -296,8 +331,9 @@ class BookingServiceIntegrationTest {
         // Create dedicated test booking with a single room (capacity: 1)
         Booking booking = new Booking();
         booking.setBookingReference("TEST-CAP-" + UUID.randomUUID().toString().substring(0, 8));
-        booking.setCheckInDate(LocalDate.of(2027, 1, 10));
-        booking.setCheckOutDate(LocalDate.of(2027, 1, 12));
+        LocalDate baseDate = LocalDate.now().plusMonths(7);
+        booking.setCheckInDate(baseDate.plusDays(10));
+        booking.setCheckOutDate(baseDate.plusDays(12));
         booking.setNumberOfGuests(1);
         booking.setBookingStatus(BookingStatus.PENDING);
         bookingService.addRoom(booking, room3); // room3 capacity = 1
@@ -307,6 +343,10 @@ class BookingServiceIntegrationTest {
         // First guest: should succeed
         bookingService.addGuest(booking, testGuest1);
         assertEquals(1, booking.getBookingGuests().size());
+        BookingGuest bg = booking.getBookingGuests().get(0);
+        assertEquals(testGuest1.getId(), bg.getGuestDetails().getId());
+        assertNotNull(bg.getBookingDetails());
+        assertEquals("GUEST", bg.getGuestRole());
 
         // Second guest: capacity is 1, so this MUST throw IllegalStateException
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
@@ -395,21 +435,27 @@ class BookingServiceIntegrationTest {
         // Create a new fresh booking for Update and Delete test
         Booking b = new Booking();
         b.setBookingReference("TEST-UPD-DEL-" + UUID.randomUUID().toString().substring(0, 8));
-        b.setCheckInDate(LocalDate.of(2027, 3, 1));
-        b.setCheckOutDate(LocalDate.of(2027, 3, 3));
+        LocalDate baseDate = LocalDate.now().plusMonths(8);
+        LocalDate checkIn = baseDate.plusDays(1);
+        LocalDate checkOut2Nights = baseDate.plusDays(3);
+        LocalDate checkOut3Nights = baseDate.plusDays(4);
+
+        b.setCheckInDate(checkIn);
+        b.setCheckOutDate(checkOut2Nights);
         b.setNumberOfGuests(1);
         b.setBookingStatus(BookingStatus.PENDING);
         bookingService.addRoom(b, room3);
         bookingService.createBooking(b);
         int targetId = b.getBookingId();
+        testBookingIdsToCleanup.add(targetId);
 
         // 1. Test Update
         b.setNumberOfGuests(1);
-        b.setCheckOutDate(LocalDate.of(2027, 3, 4)); // extend to 3 nights
+        b.setCheckOutDate(checkOut3Nights); // extend to 3 nights
         bookingService.updateBooking(b);
 
         Booking updated = bookingService.getBookingById(targetId);
-        assertEquals(LocalDate.of(2027, 3, 4), updated.getCheckOutDate());
+        assertEquals(checkOut3Nights, updated.getCheckOutDate());
         assertEquals(new BigDecimal("9000.00"), updated.getTotalAmount()); // 3 nights x 3000
 
         // 2. Test Delete

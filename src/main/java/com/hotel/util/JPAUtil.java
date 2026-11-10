@@ -3,23 +3,22 @@ package com.hotel.util;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Persistence;
 
-public class JPAUtil
-{
+public class JPAUtil {
 
-    // Create an EntityManagerFactory when the class is loaded
-    private static final EntityManagerFactory emf = Persistence.createEntityManagerFactory("HotelPU");
-    private JPAUtil()
-    {
+    private static EntityManagerFactory emf = Persistence.createEntityManagerFactory("HotelPU");
+
+    private JPAUtil() {
     }
-    // Provide a method to access the EntityManagerFactory
-    public static EntityManagerFactory getEntityManagerFactory()
-    {
+
+    public static synchronized EntityManagerFactory getEntityManagerFactory() {
+        if (emf == null || !emf.isOpen()) {
+            emf = Persistence.createEntityManagerFactory("HotelPU");
+        }
         return emf;
     }
-    public static void close()
-    {
-        if(emf.isOpen())
-        {
+
+    public static synchronized void close() {
+        if (emf != null && emf.isOpen()) {
             emf.close();
         }
     }

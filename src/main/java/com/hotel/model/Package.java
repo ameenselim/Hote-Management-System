@@ -28,7 +28,7 @@ public class Package {
             name = "PackageMeals",
             joinColumns = @JoinColumn(name = "packageId")
     )
-    private List<String> meals = new ArrayList<>();
+    private List<String> includedMeals = new ArrayList<>();
 
     // Default Constructor
     public Package() {
@@ -39,6 +39,14 @@ public class Package {
         this.name = name;
         this.description = description;
         this.price = price;
+    }
+
+    // Parameterized Constructor with included meals
+    public Package(String name, String description, BigDecimal price, List<String> includedMeals) {
+        this.name = name;
+        this.description = description;
+        this.price = price;
+        this.includedMeals = includedMeals != null ? includedMeals : new ArrayList<>();
     }
 
     // Getters and Setters
@@ -75,11 +83,31 @@ public class Package {
         this.price = price;
     }
 
+    public List<String> getIncludedMeals() {
+        return includedMeals;
+    }
+
+    public void setIncludedMeals(List<String> includedMeals) {
+        this.includedMeals = includedMeals;
+    }
+
+    // Backward-compatible delegates for meals
     public List<String> getMeals() {
-        return meals;
+        return includedMeals;
     }
 
     public void setMeals(List<String> meals) {
-        this.meals = meals;
+        this.includedMeals = meals;
+    }
+
+    @Override
+    public String toString() {
+        return "Package{" +
+                "packageId=" + packageId +
+                ", name='" + name + '\'' +
+                ", description='" + description + '\'' +
+                ", price=" + price +
+                ", includedMeals=" + includedMeals +
+                '}';
     }
 }

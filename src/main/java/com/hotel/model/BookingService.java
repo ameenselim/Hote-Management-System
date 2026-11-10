@@ -2,6 +2,7 @@ package com.hotel.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 @Entity
@@ -32,10 +33,35 @@ public class BookingService {
     public BookingService() {
     }
 
+    public BookingService(Service service, int quantity, BigDecimal unitPrice, LocalDate serviceDate) {
+        if (unitPrice == null) {
+            throw new IllegalArgumentException("Unit price cannot be null.");
+        }
+        if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Unit price cannot be negative.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero.");
+        }
+        this.service = service;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.serviceDate = serviceDate;
+    }
+
     // Parameterized Constructor
     public BookingService(Booking booking, Service service,
                           int quantity, BigDecimal unitPrice,
                           LocalDate serviceDate) {
+        if (unitPrice == null) {
+            throw new IllegalArgumentException("Unit price cannot be null.");
+        }
+        if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Unit price cannot be negative.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero.");
+        }
         this.booking = booking;
         this.service = service;
         this.quantity = quantity;
@@ -43,7 +69,57 @@ public class BookingService {
         this.serviceDate = serviceDate;
     }
 
-    // Getters and Setters
+    // ================= Business Logic / UML Methods =================
+
+    /**
+     * Calculates the subtotal for this booked service: unitPrice * quantity
+     *
+     * @return calculated subtotal as BigDecimal with scale 2
+     */
+    public BigDecimal calculateSubtotal() {
+        if (unitPrice == null) {
+            throw new IllegalStateException("Unit price cannot be null.");
+        }
+        if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalStateException("Unit price cannot be negative.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalStateException("Quantity must be greater than zero.");
+        }
+        return unitPrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Updates the quantity of this booked service.
+     *
+     * @param quantity the new quantity (must be > 0)
+     */
+    public void updateQuantity(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero.");
+        }
+        this.quantity = quantity;
+    }
+
+    /**
+     * Returns the associated Service entity according to UML.
+     *
+     * @return Service entity
+     */
+    public Service getServiceDetails() {
+        return getService();
+    }
+
+    /**
+     * Returns the associated Booking entity according to UML.
+     *
+     * @return Booking entity
+     */
+    public Booking getBookingDetails() {
+        return getBooking();
+    }
+
+    // ================= Getters and Setters =================
 
     public int getBookingServiceId() {
         return bookingServiceId;
@@ -91,5 +167,16 @@ public class BookingService {
 
     public void setServiceDate(LocalDate serviceDate) {
         this.serviceDate = serviceDate;
+    }
+
+    @Override
+    public String toString() {
+        return "BookingService{" +
+                "bookingServiceId=" + bookingServiceId +
+                ", serviceId=" + (service != null ? service.getServiceId() : null) +
+                ", quantity=" + quantity +
+                ", unitPrice=" + unitPrice +
+                ", serviceDate=" + serviceDate +
+                '}';
     }
 }

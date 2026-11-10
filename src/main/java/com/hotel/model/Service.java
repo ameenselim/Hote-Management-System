@@ -30,6 +30,20 @@ public class Service {
         this.price = price;
     }
 
+    // UML Methods
+
+    public void updateServiceInfo(String name, BigDecimal price) {
+        this.name = name;
+        this.price = price;
+    }
+
+    public String getServiceInfo() {
+        return "Service ID: " + serviceId +
+                ", Name: " + name +
+                ", Description: " + description +
+                ", Price: " + price;
+    }
+
     // Getters and Setters
 
     public int getServiceId() {
@@ -62,5 +76,10 @@ public class Service {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    @Override
+    public String toString() {
+        return getServiceInfo();
     }
 }

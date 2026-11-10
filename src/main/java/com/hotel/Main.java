@@ -1,9 +1,12 @@
 package com.hotel;
 
 import com.hotel.dao.BookingDAO;
+import com.hotel.dao.GenericDAO;
 import com.hotel.model.Booking;
 import com.hotel.model.BookingRoom;
+import com.hotel.model.Package;
 import com.hotel.model.Room;
+import com.hotel.model.Service;
 import com.hotel.model.enums.BookingStatus;
 import com.hotel.service.BookingService;
 import com.hotel.util.JPAUtil;
@@ -18,9 +21,12 @@ public class Main {
     public static void main(String[] args) {
 
         BookingDAO bookingDAO = new BookingDAO();
+        GenericDAO<Room> roomDAO = new GenericDAO<>(Room.class);
+        GenericDAO<Package> packageDAO = new GenericDAO<>(Package.class);
+        GenericDAO<Service> serviceDAO = new GenericDAO<>(Service.class);
 
         BookingService bookingService =
-                new BookingService(bookingDAO);
+                new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
 
         try {
 
