@@ -1,0 +1,168 @@
+package com.hotel.service;
+
+import com.hotel.Idao.IPackageDAO;
+import com.hotel.model.Package;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PackageServiceUnitTest {
+
+    private FakePackageDAO fakeDAO;
+    private PackageService packageService;
+
+    @BeforeEach
+    void setUp() {
+        fakeDAO = new FakePackageDAO();
+        packageService = new PackageService(fakeDAO);
+    }
+
+    @Test
+    @DisplayName("createPackage: successfully saves valid package")
+    void testCreatePackage_Success() {
+        Package pkg = new Package("Half Board", "Breakfast and Dinner", BigDecimal.valueOf(150.00), List.of("Breakfast", "Dinner"));
+        packageService.createPackage(pkg);
+
+        assertTrue(pkg.getPackageId() > 0);
+        Package saved = fakeDAO.findById(pkg.getPackageId());
+        assertNotNull(saved);
+        assertEquals("Half Board", saved.getName());
+    }
+
+    @Test
+    @DisplayName("createPackage: throws when package is null or invalid")
+    void testCreatePackage_ValidationErrors() {
+        assertThrows(IllegalArgumentException.class, () -> packageService.createPackage(null));
+        assertThrows(IllegalArgumentException.class, () -> packageService.createPackage(new Package("", "Desc", BigDecimal.valueOf(50))));
+        assertThrows(IllegalArgumentException.class, () -> packageService.createPackage(new Package(null, "Desc", BigDecimal.valueOf(50))));
+        assertThrows(IllegalArgumentException.class, () -> packageService.createPackage(new Package("Name", "Desc", null)));
+        assertThrows(IllegalArgumentException.class, () -> packageService.createPackage(new Package("Name", "Desc", BigDecimal.valueOf(-1))));
+    }
+
+    @Test
+    @DisplayName("getPackageById & getAllPackages: retrieves packages")
+    void testGetPackageByIdAndAll() {
+        Package pkg1 = new Package("P1", "D1", BigDecimal.valueOf(100.00));
+        Package pkg2 = new Package("P2", "D2", BigDecimal.valueOf(200.00));
+        packageService.createPackage(pkg1);
+        packageService.createPackage(pkg2);
+
+        assertEquals("P1", packageService.getPackageById(pkg1.getPackageId()).getName());
+        assertEquals("P2", packageService.getPackageById(pkg2.getPackageId()).getName());
+        assertEquals(2, packageService.getAllPackages().size());
+    }
+
+    @Test
+    @DisplayName("updatePackage: updates existing package")
+    void testUpdatePackage() {
+        Package pkg = new Package("Old", "Old Desc", BigDecimal.valueOf(100.00));
+        packageService.createPackage(pkg);
+
+        pkg.setName("New");
+        pkg.setPrice(BigDecimal.valueOf(150.00));
+        packageService.updatePackage(pkg);
+
+        Package updated = packageService.getPackageById(pkg.getPackageId());
+        assertEquals("New", updated.getName());
+        assertEquals(BigDecimal.valueOf(150.00), updated.getPrice());
+    }
+
+    @Test
+    @DisplayName("updatePackageDetails: updates name and price")
+    void testUpdatePackageDetails() {
+        Package pkg = new Package("Original", "Desc", BigDecimal.valueOf(120.00));
+        packageService.createPackage(pkg);
+
+        Package updated = packageService.updatePackageDetails(pkg.getPackageId(), "Modified", BigDecimal.valueOf(180.00));
+        assertNotNull(updated);
+        assertEquals("Modified", updated.getName());
+        assertEquals(BigDecimal.valueOf(180.00), updated.getPrice());
+    }
+
+    @Test
+    @DisplayName("getIncludedMeals: returns meals list")
+    void testGetIncludedMeals() {
+        Package pkg = new Package("Full Board", "All meals", BigDecimal.valueOf(200.00), List.of("Breakfast", "Lunch", "Dinner"));
+        packageService.createPackage(pkg);
+
+        List<String> meals = packageService.getIncludedMeals(pkg.getPackageId());
+        assertEquals(3, meals.size());
+        assertTrue(meals.contains("Breakfast"));
+        assertTrue(meals.contains("Lunch"));
+        assertTrue(meals.contains("Dinner"));
+    }
+
+    @Test
+    @DisplayName("calculateEffectivePrice: returns package price")
+    void testCalculateEffectivePrice() {
+        Package pkg = new Package("Standard", "Desc", BigDecimal.valueOf(99.00));
+        packageService.createPackage(pkg);
+
+        BigDecimal price = packageService.calculateEffectivePrice(pkg.getPackageId(), LocalDate.now().plusDays(10));
+        assertEquals(BigDecimal.valueOf(99.00), price);
+    }
+
+    @Test
+    @DisplayName("deletePackage: removes package")
+    void testDeletePackage() {
+        Package pkg = new Package("To Delete", "Desc", BigDecimal.valueOf(50.00));
+        packageService.createPackage(pkg);
+        int id = pkg.getPackageId();
+
+        packageService.deletePackage(id);
+        assertNull(packageService.getPackageById(id));
+        assertThrows(IllegalArgumentException.class, () -> packageService.deletePackage(id));
+    }
+
+    // ================= In-memory Fake DAO =================
+    private static class FakePackageDAO implements IPackageDAO {
+        private final Map<Integer, Package> db = new HashMap<>();
+        private int idSequence = 1;
+
+        @Override
+        public void save(Package entity) {
+            entity.setPackageId(idSequence++);
+            db.put(entity.getPackageId(), entity);
+        }
+
+        @Override
+        public Package findById(int id) {
+            return db.get(id);
+        }
+
+        @Override
+        public List<Package> findAll() {
+            return new ArrayList<>(db.values());
+        }
+
+        @Override
+        public Package update(Package entity) {
+            db.put(entity.getPackageId(), entity);
+            return entity;
+        }
+
+        @Override
+        public void deleteById(int id) {
+            db.remove(id);
+        }
+
+        @Override
+        public void delete(Package pkg) {
+            if (pkg != null) {
+                deleteById(pkg.getPackageId());
+            }
+        }
+
+        @Override
+        public void delete(int id) {
+            deleteById(id);
+        }
+    }
+}
+
