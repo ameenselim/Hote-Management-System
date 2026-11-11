@@ -35,70 +35,12 @@ public class Role {
         this.roleType = roleType;
     }
 
-    // ================= UML Methods =================
+    // ================= Permission Accessors =================
 
-    /**
-     * Returns the list of system permissions granted to this role based on its RoleType.
-     *
-     * @return list of permission keys
-     */
     public List<String> getPermissions() {
-        if (roleType == null) {
-            return Collections.emptyList();
-        }
-        return switch (roleType) {
-            case ADMINISTRATOR -> List.of(
-                    "ALL_PERMISSIONS",
-                    "MANAGE_USERS",
-                    "MANAGE_ROLES",
-                    "MANAGE_ROOMS",
-                    "MANAGE_BOOKINGS",
-                    "MANAGE_EMPLOYEES",
-                    "MANAGE_SERVICES",
-                    "VIEW_REPORTS",
-                    "MANAGE_FINANCES"
-            );
-            case MANAGER -> List.of(
-                    "MANAGE_ROOMS",
-                    "MANAGE_BOOKINGS",
-                    "MANAGE_EMPLOYEES",
-                    "MANAGE_SERVICES",
-                    "VIEW_REPORTS"
-            );
-            case RECEPTIONIST -> List.of(
-                    "VIEW_ROOMS",
-                    "MANAGE_BOOKINGS",
-                    "CHECK_IN",
-                    "CHECK_OUT",
-                    "ADD_SERVICES",
-                    "VIEW_GUESTS"
-            );
-            case ACCOUNTANT -> List.of(
-                    "VIEW_BOOKINGS",
-                    "MANAGE_INVOICES",
-                    "PROCESS_PAYMENTS",
-                    "PROCESS_REFUNDS",
-                    "VIEW_REPORTS"
-            );
-            case HOUSEKEEPING -> List.of(
-                    "VIEW_ROOMS",
-                    "VIEW_HOUSEKEEPING_TASKS",
-                    "UPDATE_CLEANING_STATUS"
-            );
-            case MAINTENANCE -> List.of(
-                    "VIEW_ROOMS",
-                    "VIEW_MAINTENANCE_REQUESTS",
-                    "UPDATE_MAINTENANCE_STATUS"
-            );
-        };
+        return roleType != null ? roleType.getPermissions() : Collections.emptyList();
     }
 
-    /**
-     * Checks whether this role holds a specific permission.
-     *
-     * @param permission permission string to check
-     * @return true if granted, false otherwise
-     */
     public boolean hasPermission(String permission) {
         if (permission == null || permission.trim().isEmpty()) {
             return false;
@@ -133,11 +75,16 @@ public class Role {
         this.users = users;
     }
 
+    // ================= Natural Key Equality =================
+    // roleType is the immutable natural business key for Role.
+    // Its hash code does not change upon persistence, avoiding mutable hash behavior in collections.
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof Role role)) return false;
-        return roleType == role.roleType;
+        if (o == null || getClass() != o.getClass()) return false;
+        Role role = (Role) o;
+        return roleType != null && roleType == role.roleType;
     }
 
     @Override

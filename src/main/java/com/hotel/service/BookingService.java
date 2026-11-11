@@ -2,6 +2,9 @@ package com.hotel.service;
 
 import com.hotel.Idao.IBookingDAO;
 import com.hotel.Idao.IGenericDAO;
+import com.hotel.Idao.IInvoiceDAO;
+import com.hotel.Idao.IPaymentDAO;
+import com.hotel.Idao.IStayDAO;
 import com.hotel.model.*;
 import com.hotel.model.Package;
 import com.hotel.model.enums.BookingStatus;
@@ -19,18 +22,27 @@ public class BookingService {
     private final IGenericDAO<Room> roomDAO;
     private final IGenericDAO<Package> packageDAO;
     private final IGenericDAO<Service> serviceDAO;
+    private final IPaymentDAO paymentDAO;
+    private final IInvoiceDAO invoiceDAO;
+    private final IStayDAO stayDAO;
 
     public BookingService(IBookingDAO bookingDAO,
                           IGenericDAO<Room> roomDAO,
                           IGenericDAO<Package> packageDAO,
-                          IGenericDAO<Service> serviceDAO) {
+                          IGenericDAO<Service> serviceDAO,
+                          IPaymentDAO paymentDAO,
+                          IInvoiceDAO invoiceDAO,
+                          IStayDAO stayDAO) {
         this.bookingDAO = Objects.requireNonNull(bookingDAO, "bookingDAO cannot be null.");
         this.roomDAO = Objects.requireNonNull(roomDAO, "roomDAO cannot be null.");
         this.packageDAO = Objects.requireNonNull(packageDAO, "packageDAO cannot be null.");
         this.serviceDAO = Objects.requireNonNull(serviceDAO, "serviceDAO cannot be null.");
+        this.paymentDAO = Objects.requireNonNull(paymentDAO, "paymentDAO cannot be null.");
+        this.invoiceDAO = Objects.requireNonNull(invoiceDAO, "invoiceDAO cannot be null.");
+        this.stayDAO = Objects.requireNonNull(stayDAO, "stayDAO cannot be null.");
     }
 
-    public void createBooking(Booking booking) {
+    public synchronized void createBooking(Booking booking) {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
@@ -52,7 +64,7 @@ public class BookingService {
         return bookingDAO.findAll();
     }
 
-    public Booking updateBooking(Booking booking) {
+    public synchronized Booking updateBooking(Booking booking) {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
@@ -71,6 +83,15 @@ public class BookingService {
         Booking existing = bookingDAO.findById(id);
         if (existing == null) {
             throw new IllegalArgumentException("Booking not found with ID: " + id);
+        }
+        if (stayDAO.existsByBookingId(id)) {
+            throw new IllegalStateException("Cannot delete Booking ID " + id + " because it has historical Stay records.");
+        }
+        if (invoiceDAO.existsByBookingId(id)) {
+            throw new IllegalStateException("Cannot delete Booking ID " + id + " because it has an issued Invoice.");
+        }
+        if (paymentDAO.existsByBookingId(id)) {
+            throw new IllegalStateException("Cannot delete Booking ID " + id + " because it has historical Payment records.");
         }
         bookingDAO.deleteById(id);
     }
@@ -460,15 +481,30 @@ public class BookingService {
         }
 
         if (booking.getBookingId() > 0) {
-            bookingDAO.update(booking);
+            Booking updated = bookingDAO.update(booking);
+            if (updated != null && updated.getBookingServices() != null
+                    && updated.getBookingServices().size() == booking.getBookingServices().size()) {
+                for (int i = 0; i < booking.getBookingServices().size(); i++) {
+                    com.hotel.model.BookingService localBs = booking.getBookingServices().get(i);
+                    com.hotel.model.BookingService mergedBs = updated.getBookingServices().get(i);
+                    if (localBs != null && mergedBs != null
+                            && localBs.getBookingServiceId() <= 0 && mergedBs.getBookingServiceId() > 0) {
+                        localBs.setBookingServiceId(mergedBs.getBookingServiceId());
+                    }
+                }
+            }
         }
     }
 
-    public void updateServiceQuantity(Booking booking, int serviceId, int newQuantity) {
+    public void updateServiceQuantity(Booking booking, int bookingServiceId, int newQuantity) {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
         ensureModifiable(booking);
+
+        if (bookingServiceId <= 0) {
+            throw new IllegalArgumentException("BookingService ID must be positive.");
+        }
 
         if (newQuantity <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than zero.");
@@ -476,14 +512,16 @@ public class BookingService {
 
         com.hotel.model.BookingService bsToUpdate = (booking.getBookingServices() != null)
                 ? booking.getBookingServices().stream()
-                    .filter(bs -> bs != null && bs.getService() != null && bs.getService().getServiceId() == serviceId)
+                    .filter(bs -> bs != null && bs.getBookingServiceId() == bookingServiceId)
                     .findFirst()
                     .orElse(null)
                 : null;
 
         if (bsToUpdate == null) {
-            throw new IllegalArgumentException("Service with ID " + serviceId + " is not associated with this booking.");
+            throw new IllegalArgumentException("Booked service entry with ID " + bookingServiceId + " is not associated with this booking.");
         }
+
+        validateBookedServiceOwnership(booking, bsToUpdate, bookingServiceId);
 
         bsToUpdate.updateQuantity(newQuantity);
 
@@ -494,22 +532,28 @@ public class BookingService {
         }
     }
 
-    public void removeService(Booking booking, int serviceId) {
+    public void removeService(Booking booking, int bookingServiceId) {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
         ensureModifiable(booking);
 
+        if (bookingServiceId <= 0) {
+            throw new IllegalArgumentException("BookingService ID must be positive.");
+        }
+
         com.hotel.model.BookingService bsToRemove = (booking.getBookingServices() != null)
                 ? booking.getBookingServices().stream()
-                    .filter(bs -> bs != null && bs.getService() != null && bs.getService().getServiceId() == serviceId)
+                    .filter(bs -> bs != null && bs.getBookingServiceId() == bookingServiceId)
                     .findFirst()
                     .orElse(null)
                 : null;
 
         if (bsToRemove == null) {
-            throw new IllegalArgumentException("Service with ID " + serviceId + " is not associated with this booking.");
+            throw new IllegalArgumentException("Booked service entry with ID " + bookingServiceId + " is not associated with this booking.");
         }
+
+        validateBookedServiceOwnership(booking, bsToRemove, bookingServiceId);
 
         booking.getBookingServices().remove(bsToRemove);
         bsToRemove.setBooking(null);
@@ -521,7 +565,26 @@ public class BookingService {
         }
     }
 
-    public void confirm(Booking booking) {
+    private void validateBookedServiceOwnership(Booking booking,
+                                                com.hotel.model.BookingService entry,
+                                                int bookingServiceId) {
+        Booking owner = entry.getBooking();
+        if (owner == null) {
+            throw new IllegalArgumentException("Booked service entry with ID " + bookingServiceId
+                    + " does not belong to this booking.");
+        }
+        if (booking.getBookingId() > 0 || owner.getBookingId() > 0) {
+            if (booking.getBookingId() <= 0 || owner.getBookingId() != booking.getBookingId()) {
+                throw new IllegalArgumentException("Booked service entry with ID " + bookingServiceId
+                        + " does not belong to this booking.");
+            }
+        } else if (owner != booking) {
+            throw new IllegalArgumentException("Booked service entry with ID " + bookingServiceId
+                    + " does not belong to this booking.");
+        }
+    }
+
+    public synchronized void confirm(Booking booking) {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
@@ -655,6 +718,11 @@ public class BookingService {
         if (booking.getBookingReference() == null || booking.getBookingReference().trim().isEmpty()) {
             throw new IllegalArgumentException("Booking reference is required.");
         }
+        String trimmedReference = booking.getBookingReference().trim();
+        if (bookingDAO.existsByBookingReference(trimmedReference, booking.getBookingId())) {
+            throw new IllegalStateException("Booking reference '" + trimmedReference + "' already exists.");
+        }
+        booking.setBookingReference(trimmedReference);
         if (booking.getCheckInDate() == null || booking.getCheckOutDate() == null) {
             throw new IllegalArgumentException("Check-in and check-out dates are required.");
         }

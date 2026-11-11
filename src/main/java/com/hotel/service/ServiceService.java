@@ -1,6 +1,8 @@
 package com.hotel.service;
 
+import com.hotel.Idao.IBookingDAO;
 import com.hotel.Idao.IGenericDAO;
+import com.hotel.dao.BookingDAO;
 import com.hotel.dao.GenericDAO;
 import com.hotel.model.Service;
 
@@ -10,16 +12,21 @@ import java.util.List;
 public class ServiceService {
 
     private final IGenericDAO<Service> serviceDAO;
+    private final IBookingDAO bookingDAO;
 
     public ServiceService() {
-        this(new GenericDAO<>(Service.class));
+        this(new GenericDAO<>(Service.class), new BookingDAO());
     }
 
-    public ServiceService(IGenericDAO<Service> serviceDAO) {
+    public ServiceService(IGenericDAO<Service> serviceDAO, IBookingDAO bookingDAO) {
         if (serviceDAO == null) {
             throw new IllegalArgumentException("ServiceDAO cannot be null.");
         }
+        if (bookingDAO == null) {
+            throw new IllegalArgumentException("BookingDAO cannot be null.");
+        }
         this.serviceDAO = serviceDAO;
+        this.bookingDAO = bookingDAO;
     }
 
     // ================= CRUD Operations =================
@@ -57,9 +64,15 @@ public class ServiceService {
     }
 
     public void deleteService(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("Service ID must be positive.");
+        }
         Service existing = serviceDAO.findById(id);
         if (existing == null) {
             throw new IllegalArgumentException("Service not found with ID: " + id);
+        }
+        if (bookingDAO.hasServiceBookingHistory(id)) {
+            throw new IllegalStateException("Cannot delete Service ID " + id + " because it is referenced in booking history.");
         }
         serviceDAO.deleteById(id);
     }

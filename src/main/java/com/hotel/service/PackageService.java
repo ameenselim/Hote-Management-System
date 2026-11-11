@@ -1,6 +1,8 @@
 package com.hotel.service;
 
+import com.hotel.Idao.IBookingDAO;
 import com.hotel.Idao.IPackageDAO;
+import com.hotel.dao.BookingDAO;
 import com.hotel.dao.PackageDAO;
 import com.hotel.model.Package;
 
@@ -12,9 +14,10 @@ import java.util.List;
 public class PackageService {
 
     private final IPackageDAO packageDAO;
+    private final IBookingDAO bookingDAO;
 
     public PackageService() {
-        this(new PackageDAO());
+        this(new PackageDAO(), new BookingDAO());
     }
 
     public PackageService(IPackageDAO packageDAO) {
@@ -22,6 +25,18 @@ public class PackageService {
             throw new IllegalArgumentException("PackageDAO cannot be null.");
         }
         this.packageDAO = packageDAO;
+        this.bookingDAO = null;
+    }
+
+    public PackageService(IPackageDAO packageDAO, IBookingDAO bookingDAO) {
+        if (packageDAO == null) {
+            throw new IllegalArgumentException("PackageDAO cannot be null.");
+        }
+        if (bookingDAO == null) {
+            throw new IllegalArgumentException("BookingDAO cannot be null.");
+        }
+        this.packageDAO = packageDAO;
+        this.bookingDAO = bookingDAO;
     }
 
     // ================= CRUD Operations =================
@@ -31,6 +46,9 @@ public class PackageService {
             throw new IllegalArgumentException("Package cannot be null.");
         }
         validatePackage(pkg);
+        if (pkg.getIncludedMeals() == null) {
+            pkg.setIncludedMeals(new ArrayList<>());
+        }
         packageDAO.save(pkg);
     }
 
@@ -55,14 +73,22 @@ public class PackageService {
         existing.setName(pkg.getName().trim());
         existing.setPrice(pkg.getPrice());
         existing.setDescription(pkg.getDescription());
-        existing.setIncludedMeals(pkg.getIncludedMeals() != null ? new ArrayList<>(pkg.getIncludedMeals()) : new ArrayList<>());
+        if (pkg.getIncludedMeals() != null) {
+            existing.setIncludedMeals(new ArrayList<>(pkg.getIncludedMeals()));
+        }
         return packageDAO.update(existing);
     }
 
     public void deletePackage(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("Package ID must be positive.");
+        }
         Package existing = packageDAO.findById(id);
         if (existing == null) {
             throw new IllegalArgumentException("Package not found with ID: " + id);
+        }
+        if (packageDAO.hasBookingHistory(id) || (bookingDAO != null && bookingDAO.hasPackageBookingHistory(id))) {
+            throw new IllegalStateException("Cannot delete Package ID " + id + " because it is referenced in booking history.");
         }
         packageDAO.deleteById(id);
     }

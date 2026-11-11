@@ -1,12 +1,15 @@
 package com.hotel.service;
 
+import com.hotel.Idao.IBookingDAO;
 import com.hotel.Idao.IGenericDAO;
+import com.hotel.model.Booking;
 import com.hotel.model.Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -14,12 +17,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class ServiceServiceUnitTest {
 
     private FakeServiceDAO fakeDAO;
+    private FakeBookingDAO fakeBookingDAO;
     private ServiceService serviceService;
 
     @BeforeEach
     void setUp() {
         fakeDAO = new FakeServiceDAO();
-        serviceService = new ServiceService(fakeDAO);
+        fakeBookingDAO = new FakeBookingDAO();
+        serviceService = new ServiceService(fakeDAO, fakeBookingDAO);
     }
 
     @Test
@@ -119,9 +124,38 @@ class ServiceServiceUnitTest {
         assertThrows(IllegalArgumentException.class, () -> serviceService.deleteService(999));
         assertThrows(IllegalArgumentException.class, () -> serviceService.getServiceInfo(999));
 
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(null));
+
         Service s = new Service("Name", "Desc", BigDecimal.valueOf(50.00));
         s.setServiceId(999);
         assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(s));
+
+        Service invalidPrice = new Service("Name", "Desc", BigDecimal.valueOf(-10.00));
+        invalidPrice.setServiceId(1);
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(invalidPrice));
+    }
+
+    @Test
+    @DisplayName("F-06: deleteService rejects non-positive IDs and services referenced in booking history")
+    void testDeleteService_RejectsInvalidIdsAndBookingHistory() {
+        assertThrows(IllegalArgumentException.class, () -> new ServiceService(null, fakeBookingDAO));
+        assertThrows(IllegalArgumentException.class, () -> new ServiceService(fakeDAO, null));
+        assertFalse(Arrays.stream(ServiceService.class.getConstructors())
+                .anyMatch(c -> c.getParameterCount() == 1),
+                "ServiceService must not expose a single-argument constructor that omits BookingDAO");
+
+        assertThrows(IllegalArgumentException.class, () -> serviceService.deleteService(0));
+        assertThrows(IllegalArgumentException.class, () -> serviceService.deleteService(-3));
+
+        Service bookedService = new Service("Airport Transfer", "VIP Shuttle", BigDecimal.valueOf(75.00));
+        serviceService.createService(bookedService);
+        int serviceId = bookedService.getServiceId();
+        fakeBookingDAO.servicesWithHistory.add(serviceId);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> serviceService.deleteService(serviceId));
+        assertTrue(ex.getMessage().contains("referenced in booking history"));
+        assertNotNull(serviceService.getServiceById(serviceId), "Booked service must not be deleted");
     }
 
     // ================= In-memory Fake DAO =================
@@ -155,5 +189,34 @@ class ServiceServiceUnitTest {
         public void deleteById(int id) {
             db.remove(id);
         }
+    }
+
+    private static class FakeBookingDAO implements IBookingDAO {
+        private final Set<Integer> servicesWithHistory = new HashSet<>();
+
+        @Override
+        public void save(Booking entity) {}
+        @Override
+        public Booking findById(int id) { return null; }
+        @Override
+        public List<Booking> findAll() { return List.of(); }
+        @Override
+        public Booking update(Booking entity) { return entity; }
+        @Override
+        public void deleteById(int id) {}
+        @Override
+        public boolean existsOverlap(int r, LocalDate ci, LocalDate co, int ex) { return false; }
+        @Override
+        public boolean hasActiveOrFutureBookings(int r, LocalDate f) { return false; }
+        @Override
+        public boolean hasBookingHistory(int r) { return false; }
+        @Override
+        public boolean hasPackageBookingHistory(int p) { return false; }
+        @Override
+        public boolean hasServiceBookingHistory(int serviceId) {
+            return servicesWithHistory.contains(serviceId);
+        }
+        @Override
+        public boolean existsByBookingReference(String ref, int ex) { return false; }
     }
 }

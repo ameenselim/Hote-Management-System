@@ -1,24 +1,20 @@
 package com.hotel.service;
 
 import com.hotel.Idao.IGuestDAO;
-import com.hotel.dao.GuestDAO;
-import com.hotel.model.Booking;
+import com.hotel.Idao.IStayDAO;
 import com.hotel.model.Guest;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 public class GuestService {
 
     private final IGuestDAO guestDAO;
+    private final IStayDAO stayDAO;
 
-    public GuestService() {
-        this(new GuestDAO());
-    }
-
-    public GuestService(IGuestDAO guestDAO) {
+    public GuestService(IGuestDAO guestDAO, IStayDAO stayDAO) {
         this.guestDAO = Objects.requireNonNull(guestDAO, "guestDAO cannot be null.");
+        this.stayDAO = Objects.requireNonNull(stayDAO, "stayDAO cannot be null.");
     }
 
     // ================= CRUD Operations =================
@@ -30,29 +26,71 @@ public class GuestService {
         validateGuest(guest);
 
         if (guest.getNationalId() != null && !guest.getNationalId().trim().isEmpty()) {
-            Guest existing = guestDAO.findByNationalId(guest.getNationalId().trim());
-            if (existing != null) {
-                throw new IllegalStateException("Guest with national ID '" + guest.getNationalId() + "' already exists.");
+            String trimmedNationalId = guest.getNationalId().trim();
+            if (guestDAO.existsByNationalId(trimmedNationalId, 0)) {
+                throw new IllegalStateException("Guest with national ID '" + trimmedNationalId + "' already exists.");
             }
+            guest.setNationalId(trimmedNationalId);
+        }
+
+        if (guest.getEmail() != null && !guest.getEmail().trim().isEmpty()) {
+            String trimmedEmail = guest.getEmail().trim();
+            if (guestDAO.existsByEmail(trimmedEmail, 0)) {
+                throw new IllegalStateException("Guest with email '" + trimmedEmail + "' already exists.");
+            }
+            guest.setEmail(trimmedEmail);
+        }
+
+        if (guest.getPhone() != null && !guest.getPhone().trim().isEmpty()) {
+            String trimmedPhone = guest.getPhone().trim();
+            if (guestDAO.existsByPhone(trimmedPhone, 0)) {
+                throw new IllegalStateException("Guest with phone '" + trimmedPhone + "' already exists.");
+            }
+            guest.setPhone(trimmedPhone);
+        }
+
+        if (guest.getFirstName() != null) {
+            guest.setFirstName(guest.getFirstName().trim());
+        }
+        if (guest.getLastName() != null) {
+            guest.setLastName(guest.getLastName().trim());
+        }
+        if (guest.getNationality() != null) {
+            guest.setNationality(guest.getNationality().trim());
+        }
+        if (guest.getAddress() != null) {
+            guest.setAddress(guest.getAddress().trim());
         }
 
         guestDAO.save(guest);
     }
 
     public Guest getGuestById(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("Guest ID must be positive.");
+        }
         return guestDAO.findById(id);
     }
 
     public Guest getGuestByNationalId(String nationalId) {
-        return guestDAO.findByNationalId(nationalId);
+        if (nationalId == null || nationalId.trim().isEmpty()) {
+            return null;
+        }
+        return guestDAO.findByNationalId(nationalId.trim());
     }
 
     public Guest getGuestByEmail(String email) {
-        return guestDAO.findByEmail(email);
+        if (email == null || email.trim().isEmpty()) {
+            return null;
+        }
+        return guestDAO.findByEmail(email.trim());
     }
 
     public Guest getGuestByPhone(String phone) {
-        return guestDAO.findByPhone(phone);
+        if (phone == null || phone.trim().isEmpty()) {
+            return null;
+        }
+        return guestDAO.findByPhone(phone.trim());
     }
 
     public List<Guest> getAllGuests() {
@@ -63,6 +101,9 @@ public class GuestService {
         if (guest == null) {
             throw new IllegalArgumentException("Guest cannot be null.");
         }
+        if (guest.getGuestId() <= 0) {
+            throw new IllegalArgumentException("Guest ID must be positive.");
+        }
         validateGuest(guest);
 
         Guest existing = guestDAO.findById(guest.getGuestId());
@@ -70,40 +111,66 @@ public class GuestService {
             throw new IllegalArgumentException("Guest not found with ID: " + guest.getGuestId());
         }
 
-        return guestDAO.update(guest);
-    }
-
-    public Guest updateGuestInfo(int guestId, String phone, String email, String address) {
-        Guest existing = guestDAO.findById(guestId);
-        if (existing == null) {
-            throw new IllegalArgumentException("Guest not found with ID: " + guestId);
+        if (guest.getNationalId() != null && !guest.getNationalId().trim().isEmpty()) {
+            String trimmedNationalId = guest.getNationalId().trim();
+            if (guestDAO.existsByNationalId(trimmedNationalId, existing.getGuestId())) {
+                throw new IllegalStateException("Guest with national ID '" + trimmedNationalId + "' already exists.");
+            }
+            existing.setNationalId(trimmedNationalId);
+        } else {
+            existing.setNationalId(null);
         }
 
-        existing.updateGuestInfo(phone, email, address);
+        if (guest.getEmail() != null && !guest.getEmail().trim().isEmpty()) {
+            String trimmedEmail = guest.getEmail().trim();
+            if (guestDAO.existsByEmail(trimmedEmail, existing.getGuestId())) {
+                throw new IllegalStateException("Guest with email '" + trimmedEmail + "' already exists.");
+            }
+            existing.setEmail(trimmedEmail);
+        } else {
+            existing.setEmail(null);
+        }
+
+        if (guest.getPhone() != null && !guest.getPhone().trim().isEmpty()) {
+            String trimmedPhone = guest.getPhone().trim();
+            if (guestDAO.existsByPhone(trimmedPhone, existing.getGuestId())) {
+                throw new IllegalStateException("Guest with phone '" + trimmedPhone + "' already exists.");
+            }
+            existing.setPhone(trimmedPhone);
+        } else {
+            existing.setPhone(null);
+        }
+
+        existing.setFirstName(guest.getFirstName() != null ? guest.getFirstName().trim() : null);
+        existing.setLastName(guest.getLastName() != null ? guest.getLastName().trim() : null);
+        existing.setDateOfBirth(guest.getDateOfBirth());
+        existing.setNationality(guest.getNationality() != null ? guest.getNationality().trim() : null);
+        existing.setAddress(guest.getAddress() != null ? guest.getAddress().trim() : null);
+
+        // Booking associations are preserved intact
         return guestDAO.update(existing);
     }
 
-    public List<Booking> getBookingHistory(int guestId) {
-        Guest existing = guestDAO.findById(guestId);
-        if (existing == null) {
-            throw new IllegalArgumentException("Guest not found with ID: " + guestId);
-        }
-        return existing.getBookingHistory();
-    }
-
-    public List<Booking> getCurrentBookings(int guestId) {
-        Guest existing = guestDAO.findById(guestId);
-        if (existing == null) {
-            throw new IllegalArgumentException("Guest not found with ID: " + guestId);
-        }
-        return existing.getCurrentBookings();
-    }
-
     public void deleteGuest(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("Guest ID must be positive.");
+        }
+
         Guest existing = guestDAO.findById(id);
         if (existing == null) {
             throw new IllegalArgumentException("Guest not found with ID: " + id);
         }
+
+        // Guest with any booking history MUST NOT be deleted
+        if (guestDAO.hasBookingHistory(id)) {
+            throw new IllegalStateException("Cannot delete Guest ID " + id + " because they have associated booking history.");
+        }
+
+        // Guest with any historical stay records MUST NOT be deleted
+        if (stayDAO.existsByGuestId(id)) {
+            throw new IllegalStateException("Cannot delete Guest ID " + id + " because they have associated stay history.");
+        }
+
         guestDAO.deleteById(id);
     }
 

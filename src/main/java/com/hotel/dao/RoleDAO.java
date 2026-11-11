@@ -30,4 +30,21 @@ public class RoleDAO extends GenericDAO<Role> implements IRoleDAO {
             em.close();
         }
     }
+
+    @Override
+    public long countAssignedUsers(int roleId) {
+        if (roleId <= 0) {
+            return 0;
+        }
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        try {
+            String jpql = "SELECT COUNT(u) FROM User u WHERE u.role.roleId = :roleId";
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("roleId", roleId)
+                    .getSingleResult();
+            return count != null ? count : 0;
+        } finally {
+            em.close();
+        }
+    }
 }

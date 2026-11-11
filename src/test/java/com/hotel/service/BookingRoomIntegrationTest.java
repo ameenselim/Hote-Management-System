@@ -2,6 +2,9 @@ package com.hotel.service;
 
 import com.hotel.dao.BookingDAO;
 import com.hotel.dao.GenericDAO;
+import com.hotel.dao.InvoiceDAO;
+import com.hotel.dao.PaymentDAO;
+import com.hotel.dao.StayDAO;
 import com.hotel.model.Booking;
 import com.hotel.model.BookingRoom;
 import com.hotel.model.Package;
@@ -41,7 +44,8 @@ class BookingRoomIntegrationTest {
         roomDAO = new GenericDAO<>(Room.class);
         packageDAO = new GenericDAO<>(Package.class);
         serviceDAO = new GenericDAO<>(Service.class);
-        bookingService = new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
+        bookingService = new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO,
+                new PaymentDAO(), new InvoiceDAO(), new StayDAO());
 
         // Create 2 dedicated test rooms with unique numbers so existing DB data is untouched
         String rNum1 = "BR-TEST-" + UUID.randomUUID().toString().substring(0, 5);

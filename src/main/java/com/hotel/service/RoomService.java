@@ -2,6 +2,9 @@ package com.hotel.service;
 
 import com.hotel.Idao.IBookingDAO;
 import com.hotel.Idao.IGenericDAO;
+import com.hotel.Idao.IHousekeepingTaskDAO;
+import com.hotel.Idao.IMaintenanceRequestDAO;
+import com.hotel.Idao.IStayDAO;
 import com.hotel.dao.BookingDAO;
 import com.hotel.model.Hotel;
 import com.hotel.model.Room;
@@ -19,16 +22,24 @@ public class RoomService {
     private final IGenericDAO<Hotel> hotelDAO;
     private final IGenericDAO<RoomType> roomTypeDAO;
     private final IBookingDAO bookingDAO;
+    private final IHousekeepingTaskDAO housekeepingTaskDAO;
+    private final IMaintenanceRequestDAO maintenanceRequestDAO;
+    private final IStayDAO stayDAO;
 
-    public RoomService(IGenericDAO<Room> roomDAO, IGenericDAO<Hotel> hotelDAO, IGenericDAO<RoomType> roomTypeDAO, IBookingDAO bookingDAO) {
+    public RoomService(IGenericDAO<Room> roomDAO,
+                       IGenericDAO<Hotel> hotelDAO,
+                       IGenericDAO<RoomType> roomTypeDAO,
+                       IBookingDAO bookingDAO,
+                       IHousekeepingTaskDAO housekeepingTaskDAO,
+                       IMaintenanceRequestDAO maintenanceRequestDAO,
+                       IStayDAO stayDAO) {
         this.roomDAO = Objects.requireNonNull(roomDAO, "roomDAO cannot be null.");
         this.hotelDAO = Objects.requireNonNull(hotelDAO, "hotelDAO cannot be null.");
         this.roomTypeDAO = Objects.requireNonNull(roomTypeDAO, "roomTypeDAO cannot be null.");
         this.bookingDAO = Objects.requireNonNull(bookingDAO, "bookingDAO cannot be null.");
-    }
-
-    public RoomService(IGenericDAO<Room> roomDAO, IGenericDAO<Hotel> hotelDAO, IGenericDAO<RoomType> roomTypeDAO) {
-        this(roomDAO, hotelDAO, roomTypeDAO, new BookingDAO());
+        this.housekeepingTaskDAO = Objects.requireNonNull(housekeepingTaskDAO, "housekeepingTaskDAO cannot be null.");
+        this.maintenanceRequestDAO = Objects.requireNonNull(maintenanceRequestDAO, "maintenanceRequestDAO cannot be null.");
+        this.stayDAO = Objects.requireNonNull(stayDAO, "stayDAO cannot be null.");
     }
 
     // ================= CRUD & Business Operations =================
@@ -92,19 +103,25 @@ public class RoomService {
 
         // Maintain bidirectional relationships if present
         if (room.getHotel() != null) {
-            if (room.getHotel().getRooms() == null) {
-                room.getHotel().setRooms(new ArrayList<>());
-            }
-            if (!room.getHotel().getRooms().contains(room)) {
-                room.getHotel().getRooms().add(room);
+            try {
+                if (room.getHotel().getRooms() == null) {
+                    room.getHotel().setRooms(new ArrayList<>());
+                }
+                if (!room.getHotel().getRooms().contains(room)) {
+                    room.getHotel().getRooms().add(room);
+                }
+            } catch (Exception ignored) {
             }
         }
         if (room.getRoomType() != null) {
-            if (room.getRoomType().getRooms() == null) {
-                room.getRoomType().setRooms(new ArrayList<>());
-            }
-            if (!room.getRoomType().getRooms().contains(room)) {
-                room.getRoomType().getRooms().add(room);
+            try {
+                if (room.getRoomType().getRooms() == null) {
+                    room.getRoomType().setRooms(new ArrayList<>());
+                }
+                if (!room.getRoomType().getRooms().contains(room)) {
+                    room.getRoomType().getRooms().add(room);
+                }
+            } catch (Exception ignored) {
             }
         }
 
@@ -184,36 +201,48 @@ public class RoomService {
         // Synchronize Hotel bidirectional associations
         Hotel oldHotel = existing.getHotel();
         if (oldHotel != null && (newHotel == null || oldHotel.getHotelId() != newHotel.getHotelId())) {
-            if (oldHotel.getRooms() != null) {
-                oldHotel.getRooms().removeIf(r -> r != null && r.getRoomId() == existing.getRoomId());
+            try {
+                if (oldHotel.getRooms() != null) {
+                    oldHotel.getRooms().removeIf(r -> r != null && r.getRoomId() == existing.getRoomId());
+                }
+            } catch (Exception ignored) {
             }
         }
         if (newHotel != null) {
-            if (newHotel.getRooms() == null) {
-                newHotel.setRooms(new ArrayList<>());
-            }
-            boolean alreadyInNew = newHotel.getRooms().stream()
-                    .anyMatch(r -> r != null && r.getRoomId() == existing.getRoomId());
-            if (!alreadyInNew) {
-                newHotel.getRooms().add(existing);
+            try {
+                if (newHotel.getRooms() == null) {
+                    newHotel.setRooms(new ArrayList<>());
+                }
+                boolean alreadyInNew = newHotel.getRooms().stream()
+                        .anyMatch(r -> r != null && r.getRoomId() == existing.getRoomId());
+                if (!alreadyInNew) {
+                    newHotel.getRooms().add(existing);
+                }
+            } catch (Exception ignored) {
             }
         }
 
         // Synchronize RoomType bidirectional associations
         RoomType oldRoomType = existing.getRoomType();
         if (oldRoomType != null && (newRoomType == null || oldRoomType.getRoomTypeId() != newRoomType.getRoomTypeId())) {
-            if (oldRoomType.getRooms() != null) {
-                oldRoomType.getRooms().removeIf(r -> r != null && r.getRoomId() == existing.getRoomId());
+            try {
+                if (oldRoomType.getRooms() != null) {
+                    oldRoomType.getRooms().removeIf(r -> r != null && r.getRoomId() == existing.getRoomId());
+                }
+            } catch (Exception ignored) {
             }
         }
         if (newRoomType != null) {
-            if (newRoomType.getRooms() == null) {
-                newRoomType.setRooms(new ArrayList<>());
-            }
-            boolean alreadyInNew = newRoomType.getRooms().stream()
-                    .anyMatch(r -> r != null && r.getRoomId() == existing.getRoomId());
-            if (!alreadyInNew) {
-                newRoomType.getRooms().add(existing);
+            try {
+                if (newRoomType.getRooms() == null) {
+                    newRoomType.setRooms(new ArrayList<>());
+                }
+                boolean alreadyInNew = newRoomType.getRooms().stream()
+                        .anyMatch(r -> r != null && r.getRoomId() == existing.getRoomId());
+                if (!alreadyInNew) {
+                    newRoomType.getRooms().add(existing);
+                }
+            } catch (Exception ignored) {
             }
         }
 
@@ -278,12 +307,37 @@ public class RoomService {
             throw new IllegalStateException("Cannot delete Room ID " + roomId + " because it is referenced in booking history.");
         }
 
-        // Clean up bidirectional associations in memory
-        if (existing.getHotel() != null && existing.getHotel().getRooms() != null) {
-            existing.getHotel().getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
+        // Protect historical housekeeping records
+        if (housekeepingTaskDAO.existsByRoomId(roomId)) {
+            throw new IllegalStateException("Cannot delete Room ID " + roomId + " because it is referenced in historical housekeeping tasks.");
         }
-        if (existing.getRoomType() != null && existing.getRoomType().getRooms() != null) {
-            existing.getRoomType().getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
+
+        // Protect historical maintenance records
+        if (maintenanceRequestDAO.existsByRoomId(roomId)) {
+            throw new IllegalStateException("Cannot delete Room ID " + roomId + " because it is referenced in historical maintenance requests.");
+        }
+
+        // Protect historical stay records
+        if (stayDAO.existsByRoomId(roomId)) {
+            throw new IllegalStateException("Cannot delete Room ID " + roomId + " because it is referenced in historical stay records.");
+        }
+
+        // Clean up bidirectional associations in memory
+        if (existing.getHotel() != null) {
+            try {
+                if (existing.getHotel().getRooms() != null) {
+                    existing.getHotel().getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (existing.getRoomType() != null) {
+            try {
+                if (existing.getRoomType().getRooms() != null) {
+                    existing.getRoomType().getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         roomDAO.deleteById(roomId);

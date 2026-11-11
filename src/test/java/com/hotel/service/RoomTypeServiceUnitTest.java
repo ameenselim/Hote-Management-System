@@ -65,22 +65,80 @@ class RoomTypeServiceUnitTest {
     }
 
     @Test
-    @DisplayName("Update basePrice updates catalog price and rejects null/negative values")
+    @DisplayName("Update basePrice updates catalog price and rejects null/negative values and invalid IDs")
     void testUpdateBasePrice() {
         roomTypeService.updateBasePrice(1, BigDecimal.valueOf(399.99));
         assertEquals(BigDecimal.valueOf(399.99), suiteType.getBasePrice());
 
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateBasePrice(0, BigDecimal.valueOf(100.00)));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateBasePrice(-1, BigDecimal.valueOf(100.00)));
         assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateBasePrice(1, null));
         assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateBasePrice(1, BigDecimal.valueOf(-1.00)));
         assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateBasePrice(999, BigDecimal.valueOf(100.00)));
     }
 
     @Test
-    @DisplayName("Update description updates only description field")
+    @DisplayName("Update description updates only description field and handles null and invalid IDs")
     void testUpdateDescription() {
         roomTypeService.updateDescription(1, "Updated luxury description");
         assertEquals("Updated luxury description", suiteType.getDescription());
         assertEquals(4, suiteType.getMaxCapacity());
+
+        // Null description is allowed and sets null
+        roomTypeService.updateDescription(1, null);
+        assertNull(suiteType.getDescription());
+
+        // Invalid IDs
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateDescription(0, "Desc"));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateDescription(-1, "Desc"));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateDescription(999, "Desc"));
+    }
+
+    @Test
+    @DisplayName("getRoomTypeById returns room type or null, and rejects non-positive ID")
+    void testGetRoomTypeById() {
+        RoomType found = roomTypeService.getRoomTypeById(1);
+        assertNotNull(found);
+        assertEquals("Suite", found.getName());
+
+        assertNull(roomTypeService.getRoomTypeById(999));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.getRoomTypeById(0));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.getRoomTypeById(-1));
+    }
+
+    @Test
+    @DisplayName("getAllRoomTypes returns all room types")
+    void testGetAllRoomTypes() {
+        assertEquals(1, roomTypeService.getAllRoomTypes().size());
+        RoomType rt2 = new RoomType("Single", "Single bed", 1, BigDecimal.valueOf(80.00));
+        rt2.setRoomTypeId(2);
+        fakeRoomTypeDAO.save(rt2);
+
+        assertEquals(2, roomTypeService.getAllRoomTypes().size());
+    }
+
+    @Test
+    @DisplayName("updateMaxCapacity rejects non-existent and non-positive IDs")
+    void testUpdateMaxCapacity_InvalidIds() {
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateMaxCapacity(0, 5));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateMaxCapacity(-1, 5));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.updateMaxCapacity(999, 5));
+    }
+
+    @Test
+    @DisplayName("getRoomsOfType rejects invalid IDs and non-existent room types")
+    void testGetRoomsOfType_Validation() {
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.getRoomsOfType(0));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.getRoomsOfType(-1));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.getRoomsOfType(999));
+    }
+
+    @Test
+    @DisplayName("deleteRoomType rejects invalid and non-existent IDs")
+    void testDeleteRoomType_InvalidIds() {
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.deleteRoomType(0));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.deleteRoomType(-1));
+        assertThrows(IllegalArgumentException.class, () -> roomTypeService.deleteRoomType(999));
     }
 
     @Test

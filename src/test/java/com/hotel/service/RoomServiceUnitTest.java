@@ -24,6 +24,9 @@ class RoomServiceUnitTest {
     private FakeGenericDAO<Hotel> fakeHotelDAO;
     private FakeGenericDAO<RoomType> fakeRoomTypeDAO;
     private FakeBookingDAO fakeBookingDAO;
+    private FakeHousekeepingTaskDAO fakeHousekeepingTaskDAO;
+    private FakeMaintenanceRequestDAO fakeMaintenanceRequestDAO;
+    private FakeStayDAO fakeStayDAO;
     private RoomService roomService;
 
     private Hotel testHotel;
@@ -35,7 +38,11 @@ class RoomServiceUnitTest {
         fakeHotelDAO = new FakeGenericDAO<>();
         fakeRoomTypeDAO = new FakeGenericDAO<>();
         fakeBookingDAO = new FakeBookingDAO();
-        roomService = new RoomService(fakeRoomDAO, fakeHotelDAO, fakeRoomTypeDAO, fakeBookingDAO);
+        fakeHousekeepingTaskDAO = new FakeHousekeepingTaskDAO();
+        fakeMaintenanceRequestDAO = new FakeMaintenanceRequestDAO();
+        fakeStayDAO = new FakeStayDAO();
+        roomService = new RoomService(fakeRoomDAO, fakeHotelDAO, fakeRoomTypeDAO, fakeBookingDAO,
+                fakeHousekeepingTaskDAO, fakeMaintenanceRequestDAO, fakeStayDAO);
 
         testHotel = new Hotel("Nile View Hotel", "Corniche El Nil, Cairo");
         testHotel.setHotelId(1);
@@ -227,6 +234,45 @@ class RoomServiceUnitTest {
     }
 
     @Test
+    @DisplayName("getRoomById returns room or null, and rejects non-positive ID")
+    void testGetRoomById() {
+        Room room = new Room("R210", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        room.setRoomId(210);
+        fakeRoomDAO.save(room);
+
+        assertNotNull(roomService.getRoomById(210));
+        assertNull(roomService.getRoomById(999));
+        assertThrows(IllegalArgumentException.class, () -> roomService.getRoomById(0));
+        assertThrows(IllegalArgumentException.class, () -> roomService.getRoomById(-1));
+    }
+
+    @Test
+    @DisplayName("getAllRooms returns all rooms")
+    void testGetAllRooms() {
+        assertEquals(0, roomService.getAllRooms().size());
+
+        Room room = new Room("R211", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        room.setRoomId(211);
+        fakeRoomDAO.save(room);
+
+        assertEquals(1, roomService.getAllRooms().size());
+    }
+
+    @Test
+    @DisplayName("Update room rejects null, non-positive ID, and non-existent room")
+    void testUpdateRoom_Validation() {
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoom(null));
+
+        Room invalidId = new Room("R212", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        invalidId.setRoomId(0);
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoom(invalidId));
+
+        Room ghost = new Room("R212", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        ghost.setRoomId(999);
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoom(ghost));
+    }
+
+    @Test
     @DisplayName("Update room status updates status and validates input")
     void testUpdateRoomStatus() {
         Room room = new Room("R203", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
@@ -236,12 +282,14 @@ class RoomServiceUnitTest {
         roomService.updateRoomStatus(203, RoomStatus.MAINTENANCE);
         assertEquals(RoomStatus.MAINTENANCE, room.getRoomStatus());
 
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomStatus(0, RoomStatus.AVAILABLE));
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomStatus(-1, RoomStatus.AVAILABLE));
         assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomStatus(203, null));
         assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomStatus(999, RoomStatus.AVAILABLE));
     }
 
     @Test
-    @DisplayName("Update room price updates price and validates non-negative")
+    @DisplayName("Update room price updates price and validates non-negative and positive ID")
     void testUpdateRoomPrice() {
         Room room = new Room("R204", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
         room.setRoomId(204);
@@ -250,8 +298,19 @@ class RoomServiceUnitTest {
         roomService.updateRoomPrice(204, BigDecimal.valueOf(129.99));
         assertEquals(BigDecimal.valueOf(129.99), room.getPrice());
 
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomPrice(0, BigDecimal.TEN));
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomPrice(-1, BigDecimal.TEN));
+        assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomPrice(999, BigDecimal.TEN));
         assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomPrice(204, null));
         assertThrows(IllegalArgumentException.class, () -> roomService.updateRoomPrice(204, BigDecimal.valueOf(-5.00)));
+    }
+
+    @Test
+    @DisplayName("Delete room rejects non-positive and non-existent IDs")
+    void testDeleteRoom_InvalidIds() {
+        assertThrows(IllegalArgumentException.class, () -> roomService.deleteRoom(0));
+        assertThrows(IllegalArgumentException.class, () -> roomService.deleteRoom(-1));
+        assertThrows(IllegalArgumentException.class, () -> roomService.deleteRoom(999));
     }
 
     @Test
@@ -284,6 +343,54 @@ class RoomServiceUnitTest {
         assertNull(fakeRoomDAO.findById(206));
         assertFalse(testHotel.getRooms().contains(room));
         assertFalse(testRoomType.getRooms().contains(room));
+    }
+
+    @Test
+    @DisplayName("Delete room rejects deletion when room has housekeeping tasks")
+    void testDeleteRoom_RejectsWhenHousekeepingTasksExist() {
+        Room room = new Room("R207", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        room.setRoomId(207);
+        fakeRoomDAO.save(room);
+
+        com.hotel.model.HousekeepingTask task = new com.hotel.model.HousekeepingTask(room);
+        fakeHousekeepingTaskDAO.save(task);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> roomService.deleteRoom(207));
+        assertTrue(ex.getMessage().contains("historical housekeeping tasks"));
+        assertNotNull(fakeRoomDAO.findById(207), "Room must not be deleted");
+    }
+
+    @Test
+    @DisplayName("Delete room rejects deletion when room has maintenance requests")
+    void testDeleteRoom_RejectsWhenMaintenanceRequestsExist() {
+        Room room = new Room("R208", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        room.setRoomId(208);
+        fakeRoomDAO.save(room);
+
+        com.hotel.model.MaintenanceRequest request = new com.hotel.model.MaintenanceRequest(room, "Fix window latch");
+        fakeMaintenanceRequestDAO.save(request);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> roomService.deleteRoom(208));
+        assertTrue(ex.getMessage().contains("historical maintenance requests"));
+        assertNotNull(fakeRoomDAO.findById(208), "Room must not be deleted");
+    }
+
+    @Test
+    @DisplayName("Delete room rejects deletion when room has historical stays")
+    void testDeleteRoom_RejectsWhenStaysExist() {
+        Room room = new Room("R209", 2, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
+        room.setRoomId(209);
+        fakeRoomDAO.save(room);
+
+        Booking booking = new Booking();
+        booking.setBookingId(301);
+        com.hotel.model.Guest guest = new com.hotel.model.Guest("John", "Doe", "010", "john@doe.com", "NID209");
+        guest.setGuestId(9);
+        fakeStayDAO.save(new com.hotel.model.Stay(booking, room, guest, java.time.LocalDateTime.now()));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> roomService.deleteRoom(209));
+        assertTrue(ex.getMessage().contains("historical stay records"));
+        assertNotNull(fakeRoomDAO.findById(209), "Room must not be deleted");
     }
 
     // ================= Test Doubles =================
@@ -356,6 +463,18 @@ class RoomServiceUnitTest {
         @Override
         public boolean hasBookingHistory(int roomId) {
             return hasHistoryResult;
+        }
+        @Override
+        public boolean hasPackageBookingHistory(int packageId) {
+            return false;
+        }
+        @Override
+        public boolean hasServiceBookingHistory(int serviceId) {
+            return false;
+        }
+        @Override
+        public boolean existsByBookingReference(String bookingReference, int excludeBookingId) {
+            return false;
         }
     }
 }

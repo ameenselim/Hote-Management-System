@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "employees")
@@ -27,9 +29,15 @@ public class Employee {
     @Column(precision = 10, scale = 2)
     private BigDecimal salary;
 
-    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "user_id", unique = true)
     private User user;
+
+    @OneToMany(mappedBy = "assignedEmployee", fetch = FetchType.LAZY)
+    private List<HousekeepingTask> assignedHousekeepingTasks = new ArrayList<>();
+
+    @OneToMany(mappedBy = "assignedEmployee", fetch = FetchType.LAZY)
+    private List<MaintenanceRequest> assignedMaintenanceRequests = new ArrayList<>();
 
     // Default Constructor
     public Employee() {
@@ -51,42 +59,6 @@ public class Employee {
         if (user != null) {
             user.setEmployee(this);
         }
-    }
-
-    // ================= UML Methods =================
-
-    /**
-     * Updates contact and personal information of the employee.
-     *
-     * @param name new name
-     * @param phone new phone number
-     * @param email new email address
-     */
-    public void updateEmployeeInfo(String name, String phone, String email) {
-        if (name != null && !name.trim().isEmpty()) {
-            this.name = name.trim();
-        }
-        if (phone != null && !phone.trim().isEmpty()) {
-            this.phone = phone.trim();
-        }
-        if (email != null && !email.trim().isEmpty()) {
-            this.email = email.trim();
-        }
-    }
-
-    /**
-     * Assigns or updates the role associated with this employee's user account.
-     *
-     * @param role Role to assign
-     */
-    public void assignRole(Role role) {
-        if (role == null) {
-            throw new IllegalArgumentException("Role cannot be null.");
-        }
-        if (this.user == null) {
-            throw new IllegalStateException("Employee does not have an associated User account.");
-        }
-        this.user.setRole(role);
     }
 
     // ================= Getters and Setters =================
@@ -156,6 +128,22 @@ public class Employee {
         if (user != null && user.getEmployee() != this) {
             user.setEmployee(this);
         }
+    }
+
+    public List<HousekeepingTask> getAssignedHousekeepingTasks() {
+        return assignedHousekeepingTasks;
+    }
+
+    public void setAssignedHousekeepingTasks(List<HousekeepingTask> assignedHousekeepingTasks) {
+        this.assignedHousekeepingTasks = assignedHousekeepingTasks != null ? assignedHousekeepingTasks : new ArrayList<>();
+    }
+
+    public List<MaintenanceRequest> getAssignedMaintenanceRequests() {
+        return assignedMaintenanceRequests;
+    }
+
+    public void setAssignedMaintenanceRequests(List<MaintenanceRequest> assignedMaintenanceRequests) {
+        this.assignedMaintenanceRequests = assignedMaintenanceRequests != null ? assignedMaintenanceRequests : new ArrayList<>();
     }
 
     @Override

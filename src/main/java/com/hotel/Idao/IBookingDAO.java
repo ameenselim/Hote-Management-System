@@ -10,5 +10,12 @@ public interface IBookingDAO extends IGenericDAO<Booking> {
     boolean hasActiveOrFutureBookings(int roomId, LocalDate fromDate);
 
     boolean hasBookingHistory(int roomId);
+
+    boolean hasPackageBookingHistory(int packageId);
+
+    boolean hasServiceBookingHistory(int serviceId);
+
+    boolean existsByBookingReference(String bookingReference, int excludeBookingId);
 }
+
 

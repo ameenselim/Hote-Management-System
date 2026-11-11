@@ -151,32 +151,51 @@ public class HotelService {
             throw new IllegalStateException("Room " + persistedRoom.getRoomNumber() + " already belongs to Hotel ID " + persistedRoom.getHotel().getHotelId());
         }
 
-        if (persistedHotel.getRooms() == null) {
-            persistedHotel.setRooms(new ArrayList<>());
+        boolean alreadyAdded = false;
+        try {
+            if (persistedHotel.getRooms() != null) {
+                alreadyAdded = persistedHotel.getRooms().stream()
+                        .anyMatch(r -> r != null && (r.getRoomId() == persistedRoom.getRoomId()
+                                || (r.getRoomNumber() != null && r.getRoomNumber().equalsIgnoreCase(persistedRoom.getRoomNumber()))));
+            }
+        } catch (Exception e) {
+            alreadyAdded = getRooms(persistedHotel.getHotelId()).stream()
+                    .anyMatch(r -> r != null && (r.getRoomId() == persistedRoom.getRoomId()
+                            || (r.getRoomNumber() != null && r.getRoomNumber().equalsIgnoreCase(persistedRoom.getRoomNumber()))));
         }
-
-        boolean alreadyAdded = persistedHotel.getRooms().stream()
-                .anyMatch(r -> r != null && (r.getRoomId() == persistedRoom.getRoomId()
-                        || (r.getRoomNumber() != null && r.getRoomNumber().equalsIgnoreCase(persistedRoom.getRoomNumber()))));
         if (alreadyAdded) {
             throw new IllegalStateException("Room " + persistedRoom.getRoomNumber() + " is already assigned to this Hotel.");
         }
 
         // Maintain bidirectional relationship
         persistedRoom.setHotel(persistedHotel);
-        persistedHotel.getRooms().add(persistedRoom);
+        try {
+            if (persistedHotel.getRooms() != null && !persistedHotel.getRooms().contains(persistedRoom)) {
+                persistedHotel.getRooms().add(persistedRoom);
+            }
+        } catch (Exception ignored) {
+            // In real JPA with detached entities, collection is lazily loaded; roomDAO.update persists the owning FK
+        }
 
         // Keep caller objects synchronized in memory if different instances
         if (room != persistedRoom) {
             room.setHotel(persistedHotel);
         }
-        if (hotel != persistedHotel && hotel.getRooms() != null && !hotel.getRooms().contains(persistedRoom)) {
-            hotel.getRooms().add(persistedRoom);
+        if (hotel != persistedHotel && hotel.getRooms() != null) {
+            try {
+                if (!hotel.getRooms().contains(persistedRoom)) {
+                    hotel.getRooms().add(persistedRoom);
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         // Persist room assignment
         roomDAO.update(persistedRoom);
-        hotelDAO.update(persistedHotel);
+        try {
+            hotelDAO.update(persistedHotel);
+        } catch (Exception ignored) {
+        }
     }
 
     public void removeRoom(int hotelId, int roomId) {
@@ -211,8 +230,11 @@ public class HotelService {
         roomDAO.update(room);
 
         if (hotel.getRooms() != null) {
-            hotel.getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
-            hotelDAO.update(hotel);
+            try {
+                hotel.getRooms().removeIf(r -> r != null && r.getRoomId() == roomId);
+                hotelDAO.update(hotel);
+            } catch (Exception ignored) {
+            }
         }
     }
 

@@ -45,6 +45,15 @@ public class Booking
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BookingGuest> bookingGuests = new ArrayList<>();
 
+    @OneToOne(mappedBy = "booking", fetch = FetchType.LAZY)
+    private Invoice invoice;
+
+    @OneToMany(mappedBy = "booking", fetch = FetchType.LAZY)
+    private List<Payment> payments = new ArrayList<>();
+
+    @OneToMany(mappedBy = "booking", fetch = FetchType.LAZY)
+    private List<Stay> stays = new ArrayList<>();
+
     public Booking()
     {
     }
@@ -147,5 +156,29 @@ public class Booking
 
     public void setBookingGuests(List<BookingGuest> bookingGuests) {
         this.bookingGuests = bookingGuests;
+    }
+
+    public Invoice getInvoice() {
+        return invoice;
+    }
+
+    public void setInvoice(Invoice invoice) {
+        this.invoice = invoice;
+    }
+
+    public List<Payment> getPayments() {
+        return payments;
+    }
+
+    public void setPayments(List<Payment> payments) {
+        this.payments = payments != null ? payments : new ArrayList<>();
+    }
+
+    public List<Stay> getStays() {
+        return stays;
+    }
+
+    public void setStays(List<Stay> stays) {
+        this.stays = stays != null ? stays : new ArrayList<>();
     }
 }

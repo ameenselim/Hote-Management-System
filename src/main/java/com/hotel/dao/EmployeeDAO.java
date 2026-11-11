@@ -47,4 +47,40 @@ public class EmployeeDAO extends GenericDAO<Employee> implements IEmployeeDAO {
             em.close();
         }
     }
+
+    @Override
+    public boolean existsByEmail(String email, int excludeEmployeeId) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        try {
+            String jpql = "SELECT COUNT(e) FROM Employee e WHERE LOWER(e.email) = LOWER(:email) AND e.employeeId <> :excludeId";
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("email", email.trim())
+                    .setParameter("excludeId", excludeEmployeeId)
+                    .getSingleResult();
+            return count != null && count > 0;
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
+    public boolean existsByPhone(String phone, int excludeEmployeeId) {
+        if (phone == null || phone.trim().isEmpty()) {
+            return false;
+        }
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        try {
+            String jpql = "SELECT COUNT(e) FROM Employee e WHERE e.phone = :phone AND e.employeeId <> :excludeId";
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("phone", phone.trim())
+                    .setParameter("excludeId", excludeEmployeeId)
+                    .getSingleResult();
+            return count != null && count > 0;
+        } finally {
+            em.close();
+        }
+    }
 }

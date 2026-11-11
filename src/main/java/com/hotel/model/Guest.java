@@ -1,14 +1,10 @@
 package com.hotel.model;
 
-import com.hotel.model.enums.BookingStatus;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "guests")
@@ -16,6 +12,7 @@ public class Guest {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     private int guestId;
 
     private String firstName;
@@ -34,14 +31,18 @@ public class Guest {
 
     private String address;
 
-    @OneToMany(mappedBy = "guest", cascade = CascadeType.ALL, orphanRemoval = true)
+    // BookingGuest junction records must NEVER be deleted via cascade or orphan removal on Guest
+    @OneToMany(mappedBy = "guest", fetch = FetchType.LAZY)
     private List<BookingGuest> bookingGuests = new ArrayList<>();
+
+    @OneToMany(mappedBy = "guest", fetch = FetchType.LAZY)
+    private List<Stay> stays = new ArrayList<>();
 
     // Default Constructor
     public Guest() {
     }
 
-    // Parameterized Constructor (UML basic)
+    // Parameterized Constructor (Basic)
     public Guest(String firstName, String lastName, String phone, String email, String nationalId) {
         this.firstName = firstName;
         this.lastName = lastName;
@@ -61,66 +62,6 @@ public class Guest {
         this.dateOfBirth = dateOfBirth;
         this.nationality = nationality;
         this.address = address;
-    }
-
-    // ================= UML Methods =================
-
-    /**
-     * Updates the contact details of the guest.
-     *
-     * @param phone new phone number
-     * @param email new email address
-     * @param address new physical address
-     */
-    public void updateGuestInfo(String phone, String email, String address) {
-        if (phone != null && !phone.trim().isEmpty()) {
-            this.phone = phone.trim();
-        }
-        if (email != null && !email.trim().isEmpty()) {
-            this.email = email.trim();
-        }
-        if (address != null && !address.trim().isEmpty()) {
-            this.address = address.trim();
-        }
-    }
-
-    /**
-     * Retrieves completed or past bookings associated with this guest.
-     *
-     * @return list of historical bookings
-     */
-    public List<Booking> getBookingHistory() {
-        if (bookingGuests == null) {
-            return Collections.emptyList();
-        }
-        LocalDate today = LocalDate.now();
-        return bookingGuests.stream()
-                .map(BookingGuest::getBooking)
-                .filter(Objects::nonNull)
-                .filter(b -> b.getBookingStatus() == BookingStatus.COMPLETED
-                        || (b.getCheckOutDate() != null && b.getCheckOutDate().isBefore(today)))
-                .distinct()
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Retrieves active/current bookings associated with this guest.
-     *
-     * @return list of active bookings
-     */
-    public List<Booking> getCurrentBookings() {
-        if (bookingGuests == null) {
-            return Collections.emptyList();
-        }
-        LocalDate today = LocalDate.now();
-        return bookingGuests.stream()
-                .map(BookingGuest::getBooking)
-                .filter(Objects::nonNull)
-                .filter(b -> b.getBookingStatus() != BookingStatus.CANCELLED
-                        && b.getBookingStatus() != BookingStatus.COMPLETED
-                        && (b.getCheckOutDate() == null || !b.getCheckOutDate().isBefore(today)))
-                .distinct()
-                .collect(Collectors.toList());
     }
 
     // ================= Backward-Compatible ID accessors =================
@@ -220,6 +161,14 @@ public class Guest {
 
     public void setBookingGuests(List<BookingGuest> bookingGuests) {
         this.bookingGuests = bookingGuests;
+    }
+
+    public List<Stay> getStays() {
+        return stays;
+    }
+
+    public void setStays(List<Stay> stays) {
+        this.stays = stays != null ? stays : new ArrayList<>();
     }
 
     @Override

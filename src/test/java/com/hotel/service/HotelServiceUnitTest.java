@@ -178,6 +178,101 @@ class HotelServiceUnitTest {
         // Reject blank updates
         assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(1, "", "Valid"));
         assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(1, "Valid", ""));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(0, "Valid", "Valid"));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(-1, "Valid", "Valid"));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(999, "Valid", "Valid"));
+
+        // Reject duplicate name with another hotel
+        Hotel secondHotel = new Hotel("Second Hotel", "Address 2");
+        secondHotel.setHotelId(2);
+        fakeHotelDAO.save(secondHotel);
+        assertThrows(IllegalArgumentException.class, () -> hotelService.updateHotelDetails(2, "Grand Palace", "New Address"));
+    }
+
+    @Test
+    @DisplayName("getHotelById returns hotel or null, and rejects non-positive ID")
+    void testGetHotelById() {
+        Hotel found = hotelService.getHotelById(1);
+        assertNotNull(found);
+        assertEquals("Grand Royal", found.getName());
+
+        assertNull(hotelService.getHotelById(999));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.getHotelById(0));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.getHotelById(-5));
+    }
+
+    @Test
+    @DisplayName("getAllHotels returns all hotels from repository")
+    void testGetAllHotels() {
+        List<Hotel> list = hotelService.getAllHotels();
+        assertEquals(1, list.size());
+
+        Hotel secondHotel = new Hotel("Second Hotel", "Address 2");
+        secondHotel.setHotelId(2);
+        fakeHotelDAO.save(secondHotel);
+
+        assertEquals(2, hotelService.getAllHotels().size());
+    }
+
+    @Test
+    @DisplayName("deleteHotel deletes empty hotel and rejects hotel with rooms or invalid ID")
+    void testDeleteHotel() {
+        // Non-positive ID
+        assertThrows(IllegalArgumentException.class, () -> hotelService.deleteHotel(0));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.deleteHotel(-1));
+
+        // Non-existent hotel
+        assertThrows(IllegalArgumentException.class, () -> hotelService.deleteHotel(999));
+
+        // Hotel with room cannot be deleted
+        hotelService.addRoom(1, testRoom1);
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> hotelService.deleteHotel(1));
+        assertTrue(ex.getMessage().contains("still contains 1 rooms"));
+
+        // Detach room, then deletion succeeds
+        hotelService.removeRoom(1, 101);
+        hotelService.deleteHotel(1);
+        assertNull(fakeHotelDAO.findById(1));
+    }
+
+    @Test
+    @DisplayName("removeRoom rejects invalid IDs and non-existent entities")
+    void testRemoveRoom_InvalidArguments() {
+        assertThrows(IllegalArgumentException.class, () -> hotelService.removeRoom(0, 101));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.removeRoom(1, 0));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.removeRoom(999, 101));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.removeRoom(1, 999));
+    }
+
+    @Test
+    @DisplayName("getRooms rejects non-positive ID and non-existent hotel")
+    void testGetRooms_Validation() {
+        assertThrows(IllegalArgumentException.class, () -> hotelService.getRooms(0));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.getRooms(-1));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.getRooms(999));
+    }
+
+    @Test
+    @DisplayName("findAvailableRooms validates input parameters and dates")
+    void testFindAvailableRooms_DateValidation() {
+        LocalDate checkIn = LocalDate.now().plusDays(5);
+        LocalDate checkOut = LocalDate.now().plusDays(10);
+
+        // Invalid hotel ID
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(0, null, checkIn, checkOut));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(999, null, checkIn, checkOut));
+
+        // Null dates
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(1, null, null, checkOut));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(1, null, checkIn, null));
+
+        // checkIn not before checkOut
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(1, null, checkOut, checkIn));
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(1, null, checkIn, checkIn));
+
+        // checkIn in the past
+        LocalDate pastCheckIn = LocalDate.now().minusDays(1);
+        assertThrows(IllegalArgumentException.class, () -> hotelService.findAvailableRooms(1, null, pastCheckIn, checkOut));
     }
 
     @Test
@@ -335,6 +430,21 @@ class HotelServiceUnitTest {
         @Override
         public boolean hasBookingHistory(int roomId) {
             return hasBookingHistoryResult;
+        }
+
+        @Override
+        public boolean hasPackageBookingHistory(int packageId) {
+            return false;
+        }
+
+        @Override
+        public boolean hasServiceBookingHistory(int serviceId) {
+            return false;
+        }
+
+        @Override
+        public boolean existsByBookingReference(String bookingReference, int excludeBookingId) {
+            return false;
         }
     }
 }

@@ -4,6 +4,8 @@ import com.hotel.model.enums.RoomStatus;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "rooms")
@@ -33,6 +35,15 @@ public class Room {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_type_id")
     private RoomType roomType;
+
+    @OneToMany(mappedBy = "room", fetch = FetchType.LAZY)
+    private List<HousekeepingTask> housekeepingTasks = new ArrayList<>();
+
+    @OneToMany(mappedBy = "room", fetch = FetchType.LAZY)
+    private List<MaintenanceRequest> maintenanceRequests = new ArrayList<>();
+
+    @OneToMany(mappedBy = "room", fetch = FetchType.LAZY)
+    private List<Stay> stays = new ArrayList<>();
 
     // Default Constructor
     public Room() {
@@ -112,6 +123,30 @@ public class Room {
 
     public void setRoomType(RoomType roomType) {
         this.roomType = roomType;
+    }
+
+    public List<HousekeepingTask> getHousekeepingTasks() {
+        return housekeepingTasks;
+    }
+
+    public void setHousekeepingTasks(List<HousekeepingTask> housekeepingTasks) {
+        this.housekeepingTasks = housekeepingTasks != null ? housekeepingTasks : new ArrayList<>();
+    }
+
+    public List<MaintenanceRequest> getMaintenanceRequests() {
+        return maintenanceRequests;
+    }
+
+    public void setMaintenanceRequests(List<MaintenanceRequest> maintenanceRequests) {
+        this.maintenanceRequests = maintenanceRequests != null ? maintenanceRequests : new ArrayList<>();
+    }
+
+    public List<Stay> getStays() {
+        return stays;
+    }
+
+    public void setStays(List<Stay> stays) {
+        this.stays = stays != null ? stays : new ArrayList<>();
     }
 
     @Override

@@ -2,6 +2,9 @@ package com.hotel.service;
 
 import com.hotel.dao.BookingDAO;
 import com.hotel.dao.GenericDAO;
+import com.hotel.dao.InvoiceDAO;
+import com.hotel.dao.PaymentDAO;
+import com.hotel.dao.StayDAO;
 import com.hotel.model.*;
 import com.hotel.model.Package;
 import com.hotel.model.enums.BookingStatus;
@@ -46,7 +49,8 @@ class BookingServiceIntegrationTest {
         packageDAO = new GenericDAO<>(Package.class);
         serviceDAO = new GenericDAO<>(Service.class);
         guestDAO = new GenericDAO<>(Guest.class);
-        bookingService = new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
+        bookingService = new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO,
+                new PaymentDAO(), new InvoiceDAO(), new StayDAO());
 
         // Create 3 dedicated test rooms with unique UUID-based room numbers so existing DB data is untouched
         String rNum1 = "BK-TEST-" + UUID.randomUUID().toString().substring(0, 6);
@@ -352,7 +356,7 @@ class BookingServiceIntegrationTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                 bookingService.addGuest(booking, testGuest2)
         );
-        assertTrue(ex.getMessage().contains("exceeded"));
+        assertTrue(ex.getMessage().contains("exceed"));
     }
 
     // ==========================================

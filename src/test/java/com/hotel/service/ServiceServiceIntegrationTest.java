@@ -1,6 +1,7 @@
 package com.hotel.service;
 
 import com.hotel.Idao.IGenericDAO;
+import com.hotel.dao.BookingDAO;
 import com.hotel.dao.GenericDAO;
 import com.hotel.model.Service;
 import com.hotel.util.JPAUtil;
@@ -25,7 +26,7 @@ class ServiceServiceIntegrationTest {
     @BeforeAll
     static void initDependencies() {
         serviceDAO = new GenericDAO<>(Service.class);
-        serviceService = new ServiceService(serviceDAO);
+        serviceService = new ServiceService(serviceDAO, new BookingDAO());
     }
 
     @AfterAll

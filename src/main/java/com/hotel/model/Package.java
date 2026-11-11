@@ -46,7 +46,7 @@ public class  Package {
         this.name = name;
         this.description = description;
         this.price = price;
-        this.includedMeals = includedMeals != null ? includedMeals : new ArrayList<>();
+        this.includedMeals = includedMeals;
     }
 
     // Getters and Setters

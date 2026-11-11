@@ -27,14 +27,47 @@ public class Main {
         GenericDAO<com.hotel.model.Hotel> hotelDAO = new GenericDAO<>(com.hotel.model.Hotel.class);
         GenericDAO<com.hotel.model.RoomType> roomTypeDAO = new GenericDAO<>(com.hotel.model.RoomType.class);
 
+        com.hotel.dao.UserDAO userDAO = new com.hotel.dao.UserDAO();
+        com.hotel.dao.EmployeeDAO employeeDAO = new com.hotel.dao.EmployeeDAO();
+        com.hotel.dao.RoleDAO roleDAO = new com.hotel.dao.RoleDAO();
+        com.hotel.dao.GuestDAO guestDAO = new com.hotel.dao.GuestDAO();
+        com.hotel.dao.HousekeepingTaskDAO housekeepingTaskDAO = new com.hotel.dao.HousekeepingTaskDAO();
+        com.hotel.dao.MaintenanceRequestDAO maintenanceRequestDAO = new com.hotel.dao.MaintenanceRequestDAO();
+        com.hotel.dao.StayDAO stayDAO = new com.hotel.dao.StayDAO();
+        com.hotel.dao.InvoiceDAO invoiceDAO = new com.hotel.dao.InvoiceDAO();
+        com.hotel.dao.PaymentDAO paymentDAO = new com.hotel.dao.PaymentDAO();
+        com.hotel.dao.RefundDAO refundDAO = new com.hotel.dao.RefundDAO();
+
         BookingService bookingService =
-                new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
+                new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO, paymentDAO, invoiceDAO, stayDAO);
         com.hotel.service.HotelService hotelService =
                 new com.hotel.service.HotelService(hotelDAO, roomDAO, bookingDAO, roomTypeDAO);
         com.hotel.service.RoomTypeService roomTypeService =
                 new com.hotel.service.RoomTypeService(roomTypeDAO, roomDAO);
         com.hotel.service.RoomService roomService =
-                new com.hotel.service.RoomService(roomDAO, hotelDAO, roomTypeDAO, bookingDAO);
+                new com.hotel.service.RoomService(roomDAO, hotelDAO, roomTypeDAO, bookingDAO, housekeepingTaskDAO, maintenanceRequestDAO, stayDAO);
+
+        com.hotel.service.UserService userService =
+                new com.hotel.service.UserService(userDAO, roleDAO, employeeDAO);
+        com.hotel.service.EmployeeService employeeService =
+                new com.hotel.service.EmployeeService(employeeDAO, userDAO, roleDAO, housekeepingTaskDAO, maintenanceRequestDAO);
+        com.hotel.service.RoleService roleService =
+                new com.hotel.service.RoleService(roleDAO);
+        com.hotel.service.GuestService guestService =
+                new com.hotel.service.GuestService(guestDAO, stayDAO);
+
+        com.hotel.service.HousekeepingTaskService housekeepingTaskService =
+                new com.hotel.service.HousekeepingTaskService(housekeepingTaskDAO, roomDAO, employeeDAO);
+        com.hotel.service.MaintenanceRequestService maintenanceRequestService =
+                new com.hotel.service.MaintenanceRequestService(maintenanceRequestDAO, roomDAO, employeeDAO);
+        com.hotel.service.InvoiceService invoiceService =
+                new com.hotel.service.InvoiceService(invoiceDAO, bookingDAO, stayDAO, paymentDAO, refundDAO);
+        com.hotel.service.StayService stayService =
+                new com.hotel.service.StayService(stayDAO, bookingDAO, roomDAO, guestDAO, invoiceDAO, invoiceService);
+        com.hotel.service.PaymentService paymentService =
+                new com.hotel.service.PaymentService(paymentDAO, bookingDAO, invoiceDAO, refundDAO);
+        com.hotel.service.RefundService refundService =
+                new com.hotel.service.RefundService(refundDAO, paymentDAO, invoiceDAO);
 
         try {
 
@@ -45,7 +78,7 @@ public class Main {
             Room room;
 
             try {
-                room = em.find(Room.class, 3);
+                room = em.find(Room.class, 4);
             } finally {
                 em.close();
             }
@@ -65,7 +98,7 @@ public class Main {
 
             booking.setCheckInDate(LocalDate.now().plusDays(1));
             booking.setCheckOutDate(LocalDate.now().plusDays(4));
-            booking.setBookingReference("REF123456");
+            booking.setBookingReference("REF12345678SDGFDSFSD9");
             booking.setNumberOfGuests(2);
             booking.setBookingStatus(BookingStatus.CONFIRMED);
 

@@ -23,6 +23,9 @@ class BookingServiceUnitTest {
     private FakeGenericDAO<Room> fakeRoomDAO;
     private FakeGenericDAO<Package> fakePackageDAO;
     private FakeGenericDAO<Service> fakeServiceDAO;
+    private FakePaymentDAO fakePaymentDAO;
+    private FakeInvoiceDAO fakeInvoiceDAO;
+    private FakeStayDAO fakeStayDAO;
     private BookingService bookingService;
     private Room singleRoom;
     private Room doubleRoom;
@@ -34,7 +37,11 @@ class BookingServiceUnitTest {
         fakeRoomDAO = new FakeGenericDAO<>();
         fakePackageDAO = new FakeGenericDAO<>();
         fakeServiceDAO = new FakeGenericDAO<>();
-        bookingService = new BookingService(fakeDAO, fakeRoomDAO, fakePackageDAO, fakeServiceDAO);
+        fakeInvoiceDAO = new FakeInvoiceDAO();
+        fakePaymentDAO = new FakePaymentDAO(fakeInvoiceDAO);
+        fakeStayDAO = new FakeStayDAO(fakeInvoiceDAO);
+        bookingService = new BookingService(fakeDAO, fakeRoomDAO, fakePackageDAO, fakeServiceDAO,
+                fakePaymentDAO, fakeInvoiceDAO, fakeStayDAO);
 
         singleRoom = new Room("R101", 1, BigDecimal.valueOf(100.00), RoomStatus.AVAILABLE);
         singleRoom.setRoomId(101);
@@ -661,17 +668,22 @@ class BookingServiceUnitTest {
 
         bookingService.addService(booking, srv, 1); // 300 + 50 = 350.00
         assertEquals(new BigDecimal("350.00"), booking.getTotalAmount());
+        int bookingServiceId = booking.getBookingServices().get(0).getBookingServiceId();
+        assertTrue(bookingServiceId > 0);
 
         int updateCount = fakeDAO.updateCallCount;
-        bookingService.updateServiceQuantity(booking, 40, 3); // 300 + (3 * 50) = 450.00
+        bookingService.updateServiceQuantity(booking, bookingServiceId, 3); // 300 + (3 * 50) = 450.00
 
         assertEquals(new BigDecimal("450.00"), booking.getTotalAmount());
         assertEquals(3, booking.getBookingServices().get(0).getQuantity());
         assertEquals(updateCount + 1, fakeDAO.updateCallCount);
 
-        // Invalid quantity throws
+        // Invalid quantity or ID throws
         assertThrows(IllegalArgumentException.class, () ->
-                bookingService.updateServiceQuantity(booking, 40, 0)
+                bookingService.updateServiceQuantity(booking, bookingServiceId, 0)
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+                bookingService.updateServiceQuantity(booking, 0, 2)
         );
         assertThrows(IllegalArgumentException.class, () ->
                 bookingService.updateServiceQuantity(booking, 999, 2)
@@ -690,16 +702,21 @@ class BookingServiceUnitTest {
 
         bookingService.addService(booking, srv, 2); // 300 + 120 = 420.00
         assertEquals(new BigDecimal("420.00"), booking.getTotalAmount());
+        int bookingServiceId = booking.getBookingServices().get(0).getBookingServiceId();
+        assertTrue(bookingServiceId > 0);
 
         int updateCount = fakeDAO.updateCallCount;
-        bookingService.removeService(booking, 50);
+        bookingService.removeService(booking, bookingServiceId);
 
         assertEquals(0, booking.getBookingServices().size());
         assertEquals(new BigDecimal("300.00"), booking.getTotalAmount());
         assertEquals(updateCount + 1, fakeDAO.updateCallCount);
 
         assertThrows(IllegalArgumentException.class, () ->
-                bookingService.removeService(booking, 50)
+                bookingService.removeService(booking, bookingServiceId)
+        );
+        assertThrows(IllegalArgumentException.class, () ->
+                bookingService.removeService(booking, 0)
         );
     }
 
@@ -1140,6 +1157,137 @@ class BookingServiceUnitTest {
         assertEquals(1, bNullCols.getBookingGuests().size());
     }
 
+    @Test
+    @DisplayName("17. getBookingById and getAllBookings retrievals")
+    void testGetBookingByIdAndAllBookings() {
+        Booking booking = createValidBooking();
+        booking.setBookingId(1);
+        fakeDAO.save(booking);
+
+        Booking retrieved = bookingService.getBookingById(1);
+        assertNotNull(retrieved);
+        assertEquals("REF-UNIT-001", retrieved.getBookingReference());
+
+        assertNull(bookingService.getBookingById(999));
+        assertEquals(1, bookingService.getAllBookings().size());
+    }
+
+    @Test
+    @DisplayName("18. deleteBooking blocks deletion when historical Stay, Invoice, or Payment records exist")
+    void testDeleteBooking_ProtectedByHistoricalRecords() {
+        Booking bWithStay = createValidBooking();
+        bWithStay.setBookingId(201);
+        fakeDAO.save(bWithStay);
+        Guest guest = new Guest("A", "B", "010", "a@b.com", "NID1");
+        guest.setGuestId(1);
+        fakeStayDAO.save(new Stay(bWithStay, singleRoom, guest, java.time.LocalDateTime.now()));
+        IllegalStateException exStay = assertThrows(IllegalStateException.class, () -> bookingService.deleteBooking(201));
+        assertTrue(exStay.getMessage().contains("Stay"));
+        assertNotNull(fakeDAO.findById(201));
+
+        Booking bWithInvoice = createValidBooking();
+        bWithInvoice.setBookingId(202);
+        fakeDAO.save(bWithInvoice);
+        Invoice inv = new Invoice();
+        inv.generateInvoice(bWithInvoice);
+        fakeInvoiceDAO.save(inv);
+        IllegalStateException exInv = assertThrows(IllegalStateException.class, () -> bookingService.deleteBooking(202));
+        assertTrue(exInv.getMessage().contains("Invoice"));
+        assertNotNull(fakeDAO.findById(202));
+
+        Booking bWithPayment = createValidBooking();
+        bWithPayment.setBookingId(203);
+        fakeDAO.save(bWithPayment);
+        fakePaymentDAO.save(new Payment(bWithPayment, BigDecimal.valueOf(50.00), com.hotel.model.enums.PaymentMethod.CASH));
+        IllegalStateException exPay = assertThrows(IllegalStateException.class, () -> bookingService.deleteBooking(203));
+        assertTrue(exPay.getMessage().contains("Payment"));
+        assertNotNull(fakeDAO.findById(203));
+
+        Booking cleanBooking = createValidBooking();
+        cleanBooking.setBookingId(204);
+        fakeDAO.save(cleanBooking);
+        assertDoesNotThrow(() -> bookingService.deleteBooking(204));
+        assertNull(fakeDAO.findById(204));
+    }
+
+    @Test
+    @DisplayName("F-09: Duplicate bookingReference is rejected on createBooking and updateBooking")
+    void testBookingService_DuplicateBookingReferenceRejected() {
+        Booking first = createValidBooking();
+        first.setBookingId(501);
+        first.setBookingReference("BK-UNIQUE-501");
+        bookingService.createBooking(first);
+
+        Booking duplicate = createValidBooking();
+        duplicate.setBookingId(502);
+        duplicate.setBookingReference("  bk-unique-501  ");
+        IllegalStateException dupCreateEx = assertThrows(IllegalStateException.class,
+                () -> bookingService.createBooking(duplicate));
+        assertTrue(dupCreateEx.getMessage().contains("already exists"));
+
+        Booking second = createValidBooking();
+        second.setBookingId(502);
+        second.setBookingReference("BK-UNIQUE-502");
+        bookingService.createBooking(second);
+
+        // Updating second booking to use first booking's reference must fail
+        second.setBookingReference("BK-UNIQUE-501");
+        assertThrows(IllegalStateException.class, () -> bookingService.updateBooking(second));
+
+        // Updating second booking while retaining its own reference must succeed
+        second.setBookingReference("BK-UNIQUE-502");
+        assertDoesNotThrow(() -> bookingService.updateBooking(second));
+    }
+
+    @Test
+    @DisplayName("F-10: Duplicate services on different dates are updated and removed individually by bookingServiceId")
+    void testBookingService_DuplicateServicesOnDifferentDates_TargetedByBookingServiceId() {
+        Booking booking = createValidBooking(); // 3 nights * 100.00 = 300.00
+        booking.setBookingId(6001);
+
+        Service laundry = new Service("Laundry", "Express Laundry", BigDecimal.valueOf(30.00));
+        laundry.setServiceId(70);
+        fakeServiceDAO.save(laundry);
+
+        LocalDate day1 = booking.getCheckInDate();
+        LocalDate day2 = booking.getCheckInDate().plusDays(1);
+
+        bookingService.addService(booking, laundry, 1, day1); // +30.00 -> 330.00
+        bookingService.addService(booking, laundry, 2, day2); // +60.00 -> 390.00
+        assertEquals(2, booking.getBookingServices().size());
+        assertEquals(new BigDecimal("390.00"), booking.getTotalAmount());
+
+        com.hotel.model.BookingService entryDay1 = booking.getBookingServices().get(0);
+        com.hotel.model.BookingService entryDay2 = booking.getBookingServices().get(1);
+        assertNotEquals(entryDay1.getBookingServiceId(), entryDay2.getBookingServiceId());
+
+        // Update ONLY the second entry (day2) quantity from 2 to 4 (+60.00 -> 450.00)
+        bookingService.updateServiceQuantity(booking, entryDay2.getBookingServiceId(), 4);
+        assertEquals(1, entryDay1.getQuantity(), "Day 1 entry quantity must remain untouched");
+        assertEquals(4, entryDay2.getQuantity(), "Day 2 entry quantity must be updated to 4");
+        assertEquals(new BigDecimal("450.00"), booking.getTotalAmount());
+
+        // Reject entry whose owner is a different booking
+        Booking otherBooking = createValidBooking();
+        otherBooking.setBookingId(6002);
+        com.hotel.model.BookingService foreignEntry = new com.hotel.model.BookingService(
+                otherBooking, laundry, 1, BigDecimal.valueOf(30.00), day1);
+        foreignEntry.setBookingServiceId(9999);
+        booking.getBookingServices().add(foreignEntry);
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.updateServiceQuantity(booking, 9999, 2));
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.removeService(booking, 9999));
+        booking.getBookingServices().remove(foreignEntry);
+
+        // Remove ONLY the first entry (day1); second entry (day2) must remain
+        bookingService.removeService(booking, entryDay1.getBookingServiceId());
+        assertEquals(1, booking.getBookingServices().size());
+        assertEquals(entryDay2.getBookingServiceId(), booking.getBookingServices().get(0).getBookingServiceId());
+        assertEquals(day2, booking.getBookingServices().get(0).getServiceDate());
+        assertEquals(new BigDecimal("420.00"), booking.getTotalAmount());
+    }
+
     // =========================================================================
     // In-memory fake DAOs for Unit Testing without database dependencies
     // =========================================================================
@@ -1149,11 +1297,23 @@ class BookingServiceUnitTest {
         int updateCallCount = 0;
         boolean overlapResult = false;
         int lastExcludedBookingId = -1;
+        private int nextBookingServiceId = 1;
         private final List<Booking> store = new ArrayList<>();
+
+        private void assignBookingServiceIds(Booking entity) {
+            if (entity != null && entity.getBookingServices() != null) {
+                for (com.hotel.model.BookingService bs : entity.getBookingServices()) {
+                    if (bs != null && bs.getBookingServiceId() <= 0) {
+                        bs.setBookingServiceId(nextBookingServiceId++);
+                    }
+                }
+            }
+        }
 
         @Override
         public void save(Booking entity) {
             saveCallCount++;
+            assignBookingServiceIds(entity);
             store.add(entity);
         }
 
@@ -1170,6 +1330,7 @@ class BookingServiceUnitTest {
         @Override
         public Booking update(Booking entity) {
             updateCallCount++;
+            assignBookingServiceIds(entity);
             return entity;
         }
 
@@ -1192,6 +1353,28 @@ class BookingServiceUnitTest {
         @Override
         public boolean hasBookingHistory(int roomId) {
             return false;
+        }
+
+        @Override
+        public boolean hasPackageBookingHistory(int packageId) {
+            return false;
+        }
+
+        @Override
+        public boolean hasServiceBookingHistory(int serviceId) {
+            return false;
+        }
+
+        @Override
+        public boolean existsByBookingReference(String bookingReference, int excludeBookingId) {
+            if (bookingReference == null || bookingReference.trim().isEmpty()) {
+                return false;
+            }
+            String target = bookingReference.trim();
+            return store.stream().anyMatch(b -> b != null
+                    && b.getBookingId() != excludeBookingId
+                    && b.getBookingReference() != null
+                    && b.getBookingReference().trim().equalsIgnoreCase(target));
         }
     }
 

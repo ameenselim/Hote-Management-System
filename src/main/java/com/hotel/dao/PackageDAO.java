@@ -59,5 +59,22 @@ public class PackageDAO extends GenericDAO<Package> implements IPackageDAO {
     public void delete(int id) {
         deleteById(id);
     }
+
+    @Override
+    public boolean hasBookingHistory(int packageId) {
+        if (packageId <= 0) {
+            return false;
+        }
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        try {
+            String jpql = "SELECT COUNT(bp) FROM BookingPackage bp WHERE bp.packageEntity.packageId = :packageId";
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("packageId", packageId)
+                    .getSingleResult();
+            return count != null && count > 0;
+        } finally {
+            em.close();
+        }
+    }
 }
 
