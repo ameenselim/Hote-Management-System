@@ -74,14 +74,17 @@ class PackageServiceUnitTest {
     }
 
     @Test
-    @DisplayName("updatePackageDetails: updates name and price")
-    void testUpdatePackageDetails() {
+    @DisplayName("updatePackage: updates name and price while trimming name")
+    void testUpdatePackage_NameAndPrice() {
         Package pkg = new Package("Original", "Desc", BigDecimal.valueOf(120.00));
         packageService.createPackage(pkg);
 
-        Package updated = packageService.updatePackageDetails(pkg.getPackageId(), "Modified", BigDecimal.valueOf(180.00));
+        Package updatePayload = new Package("  Modified  ", "Desc", BigDecimal.valueOf(180.00));
+        updatePayload.setPackageId(pkg.getPackageId());
+
+        Package updated = packageService.updatePackage(updatePayload);
         assertNotNull(updated);
-        assertEquals("Modified", updated.getName());
+        assertEquals("Modified", updated.getName(), "Package name must be trimmed");
         assertEquals(BigDecimal.valueOf(180.00), updated.getPrice());
     }
 
@@ -165,4 +168,3 @@ class PackageServiceUnitTest {
         }
     }
 }
-

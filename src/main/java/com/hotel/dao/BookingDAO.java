@@ -120,4 +120,71 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
             em.close();
         }
     }
+
+    @Override
+    public boolean hasActiveOrFutureBookings(int roomId, LocalDate fromDate) {
+        if (fromDate == null) {
+            return false;
+        }
+
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        EntityTransaction transaction = em.getTransaction();
+        try {
+            transaction.begin();
+
+            String jpql = """
+                    SELECT COUNT(b) FROM Booking b
+                    JOIN b.bookingRooms br
+                    WHERE br.room.roomId = :roomId
+                      AND b.bookingStatus <> :cancelled
+                      AND b.checkOutDate > :fromDate
+                    """;
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("roomId", roomId)
+                    .setParameter("cancelled", BookingStatus.CANCELLED)
+                    .setParameter("fromDate", fromDate)
+                    .getSingleResult();
+
+            transaction.commit();
+            return count != null && count > 0;
+
+        } catch (RuntimeException e) {
+            if (transaction.isActive()) {
+                transaction.rollback();
+            }
+            throw e;
+
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
+    public boolean hasBookingHistory(int roomId) {
+        EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
+        EntityTransaction transaction = em.getTransaction();
+        try {
+            transaction.begin();
+
+            String jpql = """
+                    SELECT COUNT(br) FROM BookingRoom br
+                    WHERE br.room.roomId = :roomId
+                    """;
+            Long count = em.createQuery(jpql, Long.class)
+                    .setParameter("roomId", roomId)
+                    .getSingleResult();
+
+            transaction.commit();
+            return count != null && count > 0;
+
+        } catch (RuntimeException e) {
+            if (transaction.isActive()) {
+                transaction.rollback();
+            }
+            throw e;
+
+        } finally {
+            em.close();
+        }
+    }
 }

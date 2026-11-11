@@ -50,8 +50,10 @@ public class ServiceService {
         if (existing == null) {
             throw new IllegalArgumentException("Service not found with ID: " + service.getServiceId());
         }
-
-        return serviceDAO.update(service);
+        existing.setName(service.getName().trim());
+        existing.setPrice(service.getPrice());
+        existing.setDescription(service.getDescription());
+        return serviceDAO.update(existing);
     }
 
     public void deleteService(int id) {
@@ -63,26 +65,6 @@ public class ServiceService {
     }
 
     // ================= Additional UML Methods =================
-
-    public Service updateServiceInfo(int id, String name, BigDecimal price) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Service name cannot be null or empty.");
-        }
-        if (price == null) {
-            throw new IllegalArgumentException("Service price cannot be null.");
-        }
-        if (price.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Service price cannot be negative.");
-        }
-
-        Service existing = serviceDAO.findById(id);
-        if (existing == null) {
-            throw new IllegalArgumentException("Service not found with ID: " + id);
-        }
-
-        existing.updateServiceInfo(name.trim(), price);
-        return serviceDAO.update(existing);
-    }
 
     public String getServiceInfo(int serviceId) {
         Service existing = serviceDAO.findById(serviceId);

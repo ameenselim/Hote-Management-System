@@ -134,18 +134,20 @@ class ServiceServiceIntegrationTest {
     // ==========================================
     @Test
     @Order(5)
-    @DisplayName("5. Update service info (name and price, preserving description)")
-    void test5_UpdateServiceInfo() {
+    @DisplayName("5. Update service entity (name and price, preserving description)")
+    void test5_UpdateService() {
         String newName = "Ultra Spa VIP " + UUID.randomUUID().toString().substring(0, 6);
         BigDecimal newPrice = BigDecimal.valueOf(220.00);
 
-        Service updated = serviceService.updateServiceInfo(createdServiceId, newName, newPrice);
+        Service updatePayload = new Service(newName, "Updated aroma massage and thermal bath", newPrice);
+        updatePayload.setServiceId(createdServiceId);
+
+        Service updated = serviceService.updateService(updatePayload);
 
         assertNotNull(updated);
         assertEquals(newName, updated.getName());
         assertEquals(0, newPrice.compareTo(updated.getPrice()));
-        assertEquals("Updated aroma massage and thermal bath", updated.getDescription(),
-                "Description must be preserved during updateServiceInfo");
+        assertEquals("Updated aroma massage and thermal bath", updated.getDescription());
 
         // Verify changes in database
         Service reloaded = serviceDAO.findById(createdServiceId);
@@ -224,15 +226,22 @@ class ServiceServiceIntegrationTest {
         // Update null service
         assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(null));
 
-        // Update service info with invalid parameters
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(createdServiceId, null, BigDecimal.valueOf(100.00)));
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(createdServiceId, "   ", BigDecimal.valueOf(100.00)));
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(createdServiceId, "Valid Name", null));
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(createdServiceId, "Valid Name", BigDecimal.valueOf(-5.00)));
+        // Update service with invalid parameters
+        Service invalid1 = new Service(null, "Desc", BigDecimal.valueOf(100.00));
+        invalid1.setServiceId(createdServiceId);
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(invalid1));
+
+        Service invalid2 = new Service("   ", "Desc", BigDecimal.valueOf(100.00));
+        invalid2.setServiceId(createdServiceId);
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(invalid2));
+
+        Service invalid3 = new Service("Valid Name", "Desc", null);
+        invalid3.setServiceId(createdServiceId);
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(invalid3));
+
+        Service invalid4 = new Service("Valid Name", "Desc", BigDecimal.valueOf(-5.00));
+        invalid4.setServiceId(createdServiceId);
+        assertThrows(IllegalArgumentException.class, () -> serviceService.updateService(invalid4));
     }
 
     // ==========================================
@@ -251,10 +260,6 @@ class ServiceServiceIntegrationTest {
 
         // Delete non-existent service
         assertThrows(IllegalArgumentException.class, () -> serviceService.deleteService(nonExistentId));
-
-        // Update service info for non-existent service
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(nonExistentId, "Valid Name", BigDecimal.valueOf(100.00)));
 
         // Get service info for non-existent service
         assertThrows(IllegalArgumentException.class,

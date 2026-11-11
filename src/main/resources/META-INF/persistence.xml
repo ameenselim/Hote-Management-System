@@ -7,6 +7,8 @@
     <persistence-unit name="HotelPU" transaction-type="RESOURCE_LOCAL">
 
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.hotel.model.Hotel</class>
+        <class>com.hotel.model.RoomType</class>
         <class>com.hotel.model.Room</class>
         <class>com.hotel.model.Booking</class>
         <class>com.hotel.model.Package</class>

@@ -52,8 +52,11 @@ public class PackageService {
         if (existing == null) {
             throw new IllegalArgumentException("Package not found with ID: " + pkg.getPackageId());
         }
-
-        return packageDAO.update(pkg);
+        existing.setName(pkg.getName().trim());
+        existing.setPrice(pkg.getPrice());
+        existing.setDescription(pkg.getDescription());
+        existing.setIncludedMeals(pkg.getIncludedMeals() != null ? new ArrayList<>(pkg.getIncludedMeals()) : new ArrayList<>());
+        return packageDAO.update(existing);
     }
 
     public void deletePackage(int id) {
@@ -65,27 +68,6 @@ public class PackageService {
     }
 
     // ================= Additional UML Methods =================
-
-    public Package updatePackageDetails(int id, String name, BigDecimal price) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Package name cannot be null or empty.");
-        }
-        if (price == null) {
-            throw new IllegalArgumentException("Package price cannot be null.");
-        }
-        if (price.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Package price cannot be negative.");
-        }
-
-        Package existing = packageDAO.findById(id);
-        if (existing == null) {
-            throw new IllegalArgumentException("Package not found with ID: " + id);
-        }
-
-        existing.setName(name.trim());
-        existing.setPrice(price);
-        return packageDAO.update(existing);
-    }
 
     public List<String> getIncludedMeals(int packageId) {
         Package existing = packageDAO.findById(packageId);
@@ -123,4 +105,3 @@ public class PackageService {
         }
     }
 }
-

@@ -26,16 +26,34 @@ public class Room {
     @Column(nullable = false)
     private RoomStatus roomStatus;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hotel_id")
+    private Hotel hotel;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "room_type_id")
+    private RoomType roomType;
+
     // Default Constructor
     public Room() {
     }
 
-    // Parameterized Constructor
-    public Room(String roomNumber, int capacity,BigDecimal price, RoomStatus roomStatus) {
+    // Parameterized Constructor (Existing)
+    public Room(String roomNumber, int capacity, BigDecimal price, RoomStatus roomStatus) {
         this.roomNumber = roomNumber;
         this.capacity = capacity;
         this.price = price;
         this.roomStatus = roomStatus;
+    }
+
+    // Parameterized Constructor with Hotel and RoomType
+    public Room(String roomNumber, int capacity, BigDecimal price, RoomStatus roomStatus, Hotel hotel, RoomType roomType) {
+        this.roomNumber = roomNumber;
+        this.capacity = capacity;
+        this.price = price;
+        this.roomStatus = roomStatus;
+        this.hotel = hotel;
+        this.roomType = roomType;
     }
 
     // Getters and Setters
@@ -78,5 +96,34 @@ public class Room {
 
     public void setRoomStatus(RoomStatus roomStatus) {
         this.roomStatus = roomStatus;
+    }
+
+    public Hotel getHotel() {
+        return hotel;
+    }
+
+    public void setHotel(Hotel hotel) {
+        this.hotel = hotel;
+    }
+
+    public RoomType getRoomType() {
+        return roomType;
+    }
+
+    public void setRoomType(RoomType roomType) {
+        this.roomType = roomType;
+    }
+
+    @Override
+    public String toString() {
+        return "Room{" +
+                "roomId=" + roomId +
+                ", roomNumber='" + roomNumber + '\'' +
+                ", capacity=" + capacity +
+                ", price=" + price +
+                ", roomStatus=" + roomStatus +
+                ", hotelId=" + (hotel != null ? hotel.getHotelId() : null) +
+                ", roomTypeId=" + (roomType != null ? roomType.getRoomTypeId() : null) +
+                '}';
     }
 }

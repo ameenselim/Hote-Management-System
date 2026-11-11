@@ -73,14 +73,17 @@ class ServiceServiceUnitTest {
     }
 
     @Test
-    @DisplayName("updateServiceInfo: updates name and price while preserving description")
-    void testUpdateServiceInfo() {
+    @DisplayName("updateService: updates name and price while preserving description and trimming name")
+    void testUpdateService_PreservesDescriptionAndTrimsName() {
         Service service = new Service("Airport Transfer", "Private luxury shuttle", BigDecimal.valueOf(80.00));
         serviceService.createService(service);
 
-        Service updated = serviceService.updateServiceInfo(service.getServiceId(), "VIP Airport Transfer", BigDecimal.valueOf(110.00));
+        Service updatePayload = new Service("  VIP Airport Transfer  ", "Private luxury shuttle", BigDecimal.valueOf(110.00));
+        updatePayload.setServiceId(service.getServiceId());
+
+        Service updated = serviceService.updateService(updatePayload);
         assertNotNull(updated);
-        assertEquals("VIP Airport Transfer", updated.getName());
+        assertEquals("VIP Airport Transfer", updated.getName(), "Service name must be trimmed");
         assertEquals(BigDecimal.valueOf(110.00), updated.getPrice());
         assertEquals("Private luxury shuttle", updated.getDescription());
     }
@@ -115,8 +118,6 @@ class ServiceServiceUnitTest {
     void testNotFoundScenarios() {
         assertThrows(IllegalArgumentException.class, () -> serviceService.deleteService(999));
         assertThrows(IllegalArgumentException.class, () -> serviceService.getServiceInfo(999));
-        assertThrows(IllegalArgumentException.class,
-                () -> serviceService.updateServiceInfo(999, "Name", BigDecimal.valueOf(50.00)));
 
         Service s = new Service("Name", "Desc", BigDecimal.valueOf(50.00));
         s.setServiceId(999);
@@ -156,4 +157,3 @@ class ServiceServiceUnitTest {
         }
     }
 }
-

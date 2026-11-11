@@ -21,6 +21,7 @@ public class BookingRoom {
     @JoinColumn(name = "room_id", nullable = false)
     private Room room;
 
+    // Room rate for this booking, which may differ from the standard room price
     @Column(precision = 10, scale = 2, nullable = false)
     private BigDecimal roomRate;
 

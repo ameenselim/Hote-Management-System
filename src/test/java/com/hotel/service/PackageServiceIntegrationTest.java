@@ -143,7 +143,10 @@ class PackageServiceIntegrationTest {
         String newName = "Ultra All-Inclusive " + UUID.randomUUID().toString().substring(0, 6);
         BigDecimal newPrice = BigDecimal.valueOf(500.00);
 
-        Package updated = packageService.updatePackageDetails(createdPackageId, newName, newPrice);
+        Package updatePayload = new Package(newName, "Updated description", newPrice);
+        updatePayload.setPackageId(createdPackageId);
+
+        Package updated = packageService.updatePackage(updatePayload);
 
         assertNotNull(updated);
         assertEquals(newName, updated.getName());
@@ -251,16 +254,21 @@ class PackageServiceIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> packageService.updatePackage(nonExistentPkg));
 
         // Update details with invalid inputs
-        assertThrows(IllegalArgumentException.class,
-                () -> packageService.updatePackageDetails(createdPackageId, "", BigDecimal.valueOf(100.00)));
-        assertThrows(IllegalArgumentException.class,
-                () -> packageService.updatePackageDetails(createdPackageId, null, BigDecimal.valueOf(100.00)));
-        assertThrows(IllegalArgumentException.class,
-                () -> packageService.updatePackageDetails(createdPackageId, "Valid Name", null));
-        assertThrows(IllegalArgumentException.class,
-                () -> packageService.updatePackageDetails(createdPackageId, "Valid Name", BigDecimal.valueOf(-5.00)));
-        assertThrows(IllegalArgumentException.class,
-                () -> packageService.updatePackageDetails(999999, "Valid Name", BigDecimal.valueOf(100.00)));
+        Package invalid1 = new Package("", "Desc", BigDecimal.valueOf(100.00));
+        invalid1.setPackageId(createdPackageId);
+        assertThrows(IllegalArgumentException.class, () -> packageService.updatePackage(invalid1));
+
+        Package invalid2 = new Package(null, "Desc", BigDecimal.valueOf(100.00));
+        invalid2.setPackageId(createdPackageId);
+        assertThrows(IllegalArgumentException.class, () -> packageService.updatePackage(invalid2));
+
+        Package invalid3 = new Package("Valid Name", "Desc", null);
+        invalid3.setPackageId(createdPackageId);
+        assertThrows(IllegalArgumentException.class, () -> packageService.updatePackage(invalid3));
+
+        Package invalid4 = new Package("Valid Name", "Desc", BigDecimal.valueOf(-5.00));
+        invalid4.setPackageId(createdPackageId);
+        assertThrows(IllegalArgumentException.class, () -> packageService.updatePackage(invalid4));
 
         // Get meals for non-existent package
         assertThrows(IllegalArgumentException.class, () -> packageService.getIncludedMeals(999999));

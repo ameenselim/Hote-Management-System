@@ -24,9 +24,17 @@ public class Main {
         GenericDAO<Room> roomDAO = new GenericDAO<>(Room.class);
         GenericDAO<Package> packageDAO = new GenericDAO<>(Package.class);
         GenericDAO<Service> serviceDAO = new GenericDAO<>(Service.class);
+        GenericDAO<com.hotel.model.Hotel> hotelDAO = new GenericDAO<>(com.hotel.model.Hotel.class);
+        GenericDAO<com.hotel.model.RoomType> roomTypeDAO = new GenericDAO<>(com.hotel.model.RoomType.class);
 
         BookingService bookingService =
                 new BookingService(bookingDAO, roomDAO, packageDAO, serviceDAO);
+        com.hotel.service.HotelService hotelService =
+                new com.hotel.service.HotelService(hotelDAO, roomDAO, bookingDAO, roomTypeDAO);
+        com.hotel.service.RoomTypeService roomTypeService =
+                new com.hotel.service.RoomTypeService(roomTypeDAO, roomDAO);
+        com.hotel.service.RoomService roomService =
+                new com.hotel.service.RoomService(roomDAO, hotelDAO, roomTypeDAO, bookingDAO);
 
         try {
 

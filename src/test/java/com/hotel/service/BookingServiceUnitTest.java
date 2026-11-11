@@ -1183,6 +1183,16 @@ class BookingServiceUnitTest {
             this.lastExcludedBookingId = excludeBookingId;
             return overlapResult;
         }
+
+        @Override
+        public boolean hasActiveOrFutureBookings(int roomId, LocalDate fromDate) {
+            return overlapResult;
+        }
+
+        @Override
+        public boolean hasBookingHistory(int roomId) {
+            return false;
+        }
     }
 
     private static class FakeGenericDAO<T> implements IGenericDAO<T> {
