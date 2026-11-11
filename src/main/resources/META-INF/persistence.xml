@@ -16,6 +16,9 @@
         <class>com.hotel.model.BookingPackage</class>
         <class>com.hotel.model.BookingService</class>
         <class>com.hotel.model.BookingGuest</class>
+        <class>com.hotel.model.Role</class>
+        <class>com.hotel.model.User</class>
+        <class>com.hotel.model.Employee</class>
         <properties>
             <!-- Database connection properties -->
             <property name="jakarta.persistence.jdbc.driver"
