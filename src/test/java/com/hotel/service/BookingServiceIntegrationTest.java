@@ -76,10 +76,13 @@ class BookingServiceIntegrationTest {
         testService = new Service("Test Laundry Service", "Express wash", BigDecimal.valueOf(75.00));
         serviceDAO.save(testService);
 
-        testGuest1 = new Guest();
+        String gSuffix1 = UUID.randomUUID().toString().substring(0, 8);
+        String gSuffix2 = UUID.randomUUID().toString().substring(0, 8);
+
+        testGuest1 = new Guest("Test", "Guest1", "01000000001", "bk.guest1." + gSuffix1 + "@test.com", "NID-BK1-" + gSuffix1);
         guestDAO.save(testGuest1);
 
-        testGuest2 = new Guest();
+        testGuest2 = new Guest("Test", "Guest2", "01000000002", "bk.guest2." + gSuffix2 + "@test.com", "NID-BK2-" + gSuffix2);
         guestDAO.save(testGuest2);
     }
 

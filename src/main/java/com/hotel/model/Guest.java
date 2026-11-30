@@ -15,14 +15,18 @@ public class Guest {
     @Column(name = "id")
     private int guestId;
 
+    @Column(nullable = false)
     private String firstName;
 
+    @Column(nullable = false)
     private String lastName;
 
     private String phone;
 
+    @Column(unique = true, nullable = false)
     private String email;
 
+    @Column(unique = true, nullable = false)
     private String nationalId;
 
     private LocalDate dateOfBirth;

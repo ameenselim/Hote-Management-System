@@ -98,7 +98,7 @@ public class PackageServiceIntegrationTest {
         String updatedName = IntegrationTestHelper.unique("UltraVIP");
         BigDecimal updatedPrice = BigDecimal.valueOf(450.00);
 
-        Package updatePayload = new Package("  " + updatedName + "  ", "Updated luxury description", updatedPrice);
+        Package updatePayload = new Package("  " + updatedName + "  ", "Updated luxury description", updatedPrice, null);
         updatePayload.setPackageId(sharedPackage.getPackageId());
 
         Package updated = helper.packageService.updatePackage(updatePayload);

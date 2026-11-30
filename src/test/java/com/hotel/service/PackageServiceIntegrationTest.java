@@ -143,7 +143,7 @@ class PackageServiceIntegrationTest {
         String newName = "Ultra All-Inclusive " + UUID.randomUUID().toString().substring(0, 6);
         BigDecimal newPrice = BigDecimal.valueOf(500.00);
 
-        Package updatePayload = new Package(newName, "Updated description", newPrice);
+        Package updatePayload = new Package(newName, "Updated description", newPrice, null);
         updatePayload.setPackageId(createdPackageId);
 
         Package updated = packageService.updatePackage(updatePayload);

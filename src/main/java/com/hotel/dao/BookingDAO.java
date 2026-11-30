@@ -66,6 +66,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Validate booking reference uniqueness and room availability within a transaction
     private void validateReferenceAndRoomLocksInTransaction(EntityManager em, Booking booking, int excludeBookingId) {
         if (booking.getBookingReference() != null && !booking.getBookingReference().trim().isEmpty()) {
             String refJpql = "SELECT COUNT(b) FROM Booking b WHERE LOWER(b.bookingReference) = LOWER(:ref) AND b.bookingId <> :excludeId";
@@ -78,6 +79,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
             }
         }
 
+        // Check for overlapping bookings for each room in the booking
         if (booking.getBookingStatus() != BookingStatus.CANCELLED
                 && booking.getBookingRooms() != null
                 && booking.getCheckInDate() != null
@@ -144,6 +146,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Helper method to initialize collections in Booking entity to avoid LazyInitializationException
     private void initializeBookingCollections(Booking booking) {
         if (booking.getBookingRooms() != null) {
             booking.getBookingRooms().forEach(br -> {
@@ -178,6 +181,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Check if there are overlapping bookings for a specific room within a date range, excluding a specific booking ID
     public boolean existsOverlap(int roomId, LocalDate checkIn, LocalDate checkOut, int excludeBookingId) {
         if (checkIn == null || checkOut == null) {
             return false;
@@ -221,6 +225,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Check if there are any active or future bookings for a specific room starting from a given date
     @Override
     public boolean hasActiveOrFutureBookings(int roomId, LocalDate fromDate) {
         if (fromDate == null) {
@@ -259,6 +264,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Check if there is any booking history for a specific room
     @Override
     public boolean hasBookingHistory(int roomId) {
         EntityManager em = JPAUtil.getEntityManagerFactory().createEntityManager();
@@ -322,6 +328,7 @@ public class BookingDAO extends GenericDAO<Booking> implements IBookingDAO{
         }
     }
 
+    // Check if a booking reference exists, excluding a specific booking ID
     @Override
     public boolean existsByBookingReference(String bookingReference, int excludeBookingId) {
         if (bookingReference == null || bookingReference.trim().isEmpty()) {

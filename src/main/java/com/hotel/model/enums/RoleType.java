@@ -10,6 +10,7 @@ public enum RoleType {
     HOUSEKEEPING,
     MAINTENANCE;
 
+    //
     public List<String> getPermissions() {
         return switch (this) {
             case ADMINISTRATOR -> List.of(
